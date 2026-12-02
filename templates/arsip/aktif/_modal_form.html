@@ -21,14 +21,14 @@
     <div class="flex-1 overflow-y-auto px-6 py-5">
       {% for e in form.non_field_errors %}<p role="alert" class="mb-3 text-sm text-red-700">{{ e }}</p>{% endfor %}
       <div class="grid gap-4 sm:grid-cols-2">
-        {% if not bebas %}<div class="sm:col-span-2">{% include "arsip/_field.html" with f=form.kode_tujuan %}</div>{% endif %}
-        {% include "arsip/_field.html" with f=form.kategori %}
-        {% include "arsip/_field.html" with f=form.sub_kode %}
-        {% if not bebas %}{% include "arsip/_field.html" with f=form.nomor_surat %}{% endif %}
-        {% include "arsip/_field.html" with f=form.tanggal %}
-        <div class="sm:col-span-2">{% include "arsip/_field.html" with f=form.perihal %}</div>
+        {% if not bebas %}<div class="sm:col-span-2">{% include "arsip/shared/_field.html" with f=form.kode_tujuan %}</div>{% endif %}
+        {% include "arsip/shared/_field.html" with f=form.kategori %}
+        {% include "arsip/shared/_field.html" with f=form.sub_kode %}
+        {% if not bebas %}{% include "arsip/shared/_field.html" with f=form.nomor_surat %}{% endif %}
+        {% include "arsip/shared/_field.html" with f=form.tanggal %}
+        <div class="sm:col-span-2">{% include "arsip/shared/_field.html" with f=form.perihal %}</div>
         <div class="sm:col-span-2">
-          {% include "arsip/_field.html" with f=form.berkas %}
+          {% include "arsip/shared/_field.html" with f=form.berkas %}
           {% if form.instance.pk and form.instance.berkas %}
           <p class="mt-1 text-xs text-slate-600">Arsip ini sudah punya berkas.
             <a href="{% url 'arsip_berkas' form.instance.pk %}" target="_blank" rel="noopener" class="font-medium text-blue-700 hover:underline">Lihat</a>.
@@ -46,7 +46,7 @@
           </div>
           {% for e in form.jumlah.errors %}<p role="alert" class="mt-1 text-xs text-red-700">{{ e }}</p>{% endfor %}
         </div>
-        {% include "arsip/_field.html" with f=form.keamanan %}
+        {% include "arsip/shared/_field.html" with f=form.keamanan %}
 
         <fieldset class="sm:col-span-2">
           <legend class="mb-1.5 text-sm font-medium text-slate-700">Keterangan</legend>

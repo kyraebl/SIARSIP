@@ -53,7 +53,7 @@ def _unit_tujuan(request, user):
     return None
 
 def _modal_pilih_unit(request, judul):
-    return render(request, "arsip/_modal_pilih_unit.html", {
+    return render(request, "arsip/shared/_modal_pilih_unit.html", {
         "judul": judul, "url": request.path,
         "unit_list": UnitKerja.objects.order_by("singkatan"),
     })
@@ -377,8 +377,8 @@ def arsip_list(request):
         "units": UnitKerja.objects.order_by("id") if request.user.is_admin_role else [],
     }
     if request.headers.get("HX-Request"):
-        return render(request, "arsip/_tabel.html", ctx)
-    return render(request, "arsip/list.html", ctx)
+        return render(request, "arsip/aktif/_tabel.html", ctx)
+    return render(request, "arsip/aktif/list.html", ctx)
 
 def _inaktif_saring(request):
     """Arsip inaktif sesuai wewenang dan filter (bagian untuk admin, tahun, kata kunci)."""
@@ -405,8 +405,8 @@ def arsip_inaktif_list(request):
         "units": UnitKerja.objects.order_by("id") if admin else [],
     }
     if request.headers.get("HX-Request"):
-        return render(request, "arsip/_tabel_inaktif.html", ctx)
-    return render(request, "arsip/inaktif_list.html", ctx)
+        return render(request, "arsip/inaktif/_tabel.html", ctx)
+    return render(request, "arsip/inaktif/list.html", ctx)
 
 @login_required
 @bukan_atasan
@@ -431,7 +431,7 @@ def arsip_inaktif_form(request, pk=None):
         messages.success(request, "Arsip inaktif berhasil disimpan.")
         return HttpResponse(headers={"HX-Refresh": "true"})
     judul = "Ubah Arsip Inaktif" if obj else "Tambah Arsip Inaktif"
-    return render(request, "arsip/_modal_form_inaktif.html", {
+    return render(request, "arsip/inaktif/_modal_form.html", {
         "form": form, "judul": judul, "pilih_unit": not user.unit_kerja and not obj, "unit": unit,
     })
 
@@ -457,18 +457,18 @@ def arsip_inaktif_import(request):
         return HttpResponse(headers={"HX-Redirect": reverse("arsip_inaktif_list")})
 
     if request.method != "POST":
-        return render(request, "arsip/_modal_import_inaktif.html", {
+        return render(request, "arsip/inaktif/_modal_import.html", {
             "max_mb": settings.MAX_UPLOAD_MB, "unit": unit, "pilih_unit": not user.unit_kerja})
 
     form = ImportExcelForm(request.POST, request.FILES)
     if not form.is_valid():
-        return render(request, "arsip/_hasil_import_inaktif.html", {"error": form.errors["file"][0]})
+        return render(request, "arsip/inaktif/_hasil_import.html", {"error": form.errors["file"][0]})
     simpan = request.POST.get("simpan") == "1"
     try:
         hasil = proses_import_inaktif(form.cleaned_data["file"], user, simpan=simpan, unit=unit)
     except ImportGagal as e:
-        return render(request, "arsip/_hasil_import_inaktif.html", {"error": str(e)})
-    return render(request, "arsip/_hasil_import_inaktif.html", {"hasil": hasil, "simpan": simpan, "unit": unit})
+        return render(request, "arsip/inaktif/_hasil_import.html", {"error": str(e)})
+    return render(request, "arsip/inaktif/_hasil_import.html", {"hasil": hasil, "simpan": simpan, "unit": unit})
 
 @login_required
 @bukan_atasan
@@ -537,7 +537,7 @@ def arsip_form(request, pk=None):
         "pilih_unit": not user.unit_kerja and not obj,
         "unit": unit,
     }
-    return render(request, "arsip/_modal_form.html", ctx)
+    return render(request, "arsip/aktif/_modal_form.html", ctx)
 
 @login_required
 @bukan_atasan
@@ -598,17 +598,17 @@ def arsip_import(request):
         return HttpResponse(headers={"HX-Redirect": reverse("dashboard")})
 
     if request.method != "POST":
-        return render(request, "arsip/_modal_import.html", {
+        return render(request, "arsip/aktif/_modal_import.html", {
             "max_mb": settings.MAX_UPLOAD_MB, "unit": unit, "pilih_unit": not user.unit_kerja})
 
     form = ImportExcelForm(request.POST, request.FILES)
     if not form.is_valid():
-        return render(request, "arsip/_hasil_import.html", {"error": form.errors["file"][0]})
+        return render(request, "arsip/aktif/_hasil_import.html", {"error": form.errors["file"][0]})
 
     simpan = request.POST.get("simpan") == "1"
     try:
         hasil = proses_import(form.cleaned_data["file"], user, simpan=simpan, unit=unit)
     except ImportGagal as e:
-        return render(request, "arsip/_hasil_import.html", {"error": str(e)})
+        return render(request, "arsip/aktif/_hasil_import.html", {"error": str(e)})
 
-    return render(request, "arsip/_hasil_import.html", {"hasil": hasil, "simpan": simpan})
+    return render(request, "arsip/aktif/_hasil_import.html", {"hasil": hasil, "simpan": simpan})
