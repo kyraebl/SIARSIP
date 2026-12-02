@@ -13,6 +13,7 @@ from ..exports import BULAN, buat_excel, buat_pdf, label_periode
 from ..models import Arsip
 from ..forms import ArsipForm, ImportExcelForm
 from ..importer import ImportGagal, proses_import
+from ..audit import catat
 from .umum import URUTAN, _bagian, _bulan_berikut, _filter_periode, _kirim_file, _modal_pilih_unit, _periode, _unit_tujuan, bukan_atasan, susun_tabel
 
 
@@ -143,6 +144,7 @@ def arsip_form(request, pk=None):
         a.save()
         if berkas_lama and berkas_lama != a.berkas.name:
             a.berkas.storage.delete(berkas_lama)
+        catat(request, "tambah" if not obj else "ubah", "Arsip", a.pk, str(a))
         messages.success(request, f"Arsip berhasil disimpan di bulan {date_format(a.tanggal, 'F Y')}.")
         return HttpResponse(headers={"HX-Refresh": "true"})
 
@@ -166,6 +168,7 @@ def arsip_form(request, pk=None):
 def arsip_hapus(request, pk):
     obj = get_object_or_404(Arsip.objects.untuk(request.user), pk=pk)
     obj.delete()
+    catat(request, "hapus", "Arsip", obj.pk, str(obj))
     messages.success(request, "Arsip berhasil dihapus.")
     return redirect("arsip_list")
 
@@ -181,6 +184,7 @@ def arsip_berkas(request, pk):
             Arsip.objects.filter(pk=a.pk).update(berkas="")
             messages.error(request, "Berkas tidak ditemukan di penyimpanan. Silakan unggah ulang.")
             return redirect("arsip_list")
+        catat(request, "lihat_berkas", "Arsip", a.pk, str(a))
         return redirect(a.berkas.url)
 
     if not a.berkas.storage.exists(a.berkas.name):
@@ -188,7 +192,9 @@ def arsip_berkas(request, pk):
         messages.error(request, "Berkas tidak ditemukan di penyimpanan. Silakan unggah ulang.")
         return redirect("arsip_list")
 
+    catat(request, "lihat_berkas", "Arsip", a.pk, str(a))
     f = a.berkas.open("rb")
+
     resp = FileResponse(f, content_type="application/pdf")
     resp["Content-Disposition"] = f'inline; filename="arsip-{a.pk}.pdf"'
     resp["X-Content-Type-Options"] = "nosniff"
@@ -222,5 +228,6 @@ def arsip_import(request):
         hasil = proses_import(form.cleaned_data["file"], user, simpan=simpan, unit=unit)
     except ImportGagal as e:
         return render(request, "arsip/aktif/_hasil_import.html", {"error": str(e)})
-
+    if simpan:
+        catat(request, "import", "Arsip", "", f"{hasil['diimpor']} arsip ke bagian {unit.nama}")
     return render(request, "arsip/aktif/_hasil_import.html", {"hasil": hasil, "simpan": simpan})

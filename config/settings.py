@@ -238,6 +238,12 @@ UNFOLD = {
                         "link": reverse_lazy("admin:arsip_arsipinaktif_changelist"),
                     },
                     {
+                        "title": "Log Aktivitas",
+                        "icon": "history",
+                        "link": reverse_lazy("admin:arsip_auditlog_changelist"),
+                        "permission": lambda request: request.user.is_superuser,
+                    },
+                    {
                         "title": "Website",
                         "icon": "language",
                         "link": reverse_lazy("dashboard"),

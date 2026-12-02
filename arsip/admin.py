@@ -10,7 +10,7 @@ from accounts.models import UnitKerja
 from .exports import BULAN
 from .forms import ImportExcelForm
 from .importer import ImportGagal, proses_import
-from .models import Arsip, ArsipInaktif
+from .models import Arsip, ArsipInaktif, AuditLog
 from .views.dashboard import _tahun, rekap_bagian, rekap_jenis_sifat, rekap_klasifikasi
 from unfold.decorators import display
 from .importer import ImportGagal, proses_import, proses_import_inaktif
@@ -219,4 +219,28 @@ class ArsipInaktifAdmin(ModelAdmin):
     def bagian(self, obj):
         return obj.unit_kerja.singkatan
 
-    
+
+@admin.register(AuditLog)
+class AuditLogAdmin(ModelAdmin):
+    """Jejak aktivitas, hanya untuk Super Admin. Tidak bisa ditambah, diubah, atau dihapus lewat sini."""
+
+    list_display = ("waktu", "username", "aksi", "objek", "objek_id", "keterangan", "ip")
+    list_filter = ("aksi", "objek", ("user", admin.RelatedOnlyFieldListFilter))
+    search_fields = ("username", "keterangan", "objek_id", "ip")
+    date_hierarchy = "waktu"
+    ordering = ("-waktu",)
+
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

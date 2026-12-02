@@ -7,6 +7,8 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
+
+from arsip.audit import catat
 from ..exports import buat_excel_inaktif, buat_pdf_inaktif
 from ..models import ArsipInaktif
 from ..forms import ArsipInaktifForm, ImportExcelForm
@@ -64,6 +66,7 @@ def arsip_inaktif_form(request, pk=None):
         if not obj:
             a.unit_kerja = unit
         a.save()
+        catat(request, "tambah" if not obj else "ubah", "ArsipInaktif", a.pk, str(a))
         messages.success(request, "Arsip inaktif berhasil disimpan.")
         return HttpResponse(headers={"HX-Refresh": "true"})
     judul = "Ubah Arsip Inaktif" if obj else "Tambah Arsip Inaktif"
@@ -76,7 +79,9 @@ def arsip_inaktif_form(request, pk=None):
 @bukan_atasan
 @require_POST
 def arsip_inaktif_hapus(request, pk):
-    get_object_or_404(ArsipInaktif.objects.untuk(request.user), pk=pk).delete()
+    obj = get_object_or_404(ArsipInaktif.objects.untuk(request.user), pk=pk)
+    catat(request, "hapus", "ArsipInaktif", obj.pk, str(obj))
+    obj.delete()
     messages.success(request, "Arsip inaktif berhasil dihapus.")
     return redirect("arsip_inaktif_list")
 
@@ -106,6 +111,8 @@ def arsip_inaktif_import(request):
         hasil = proses_import_inaktif(form.cleaned_data["file"], user, simpan=simpan, unit=unit)
     except ImportGagal as e:
         return render(request, "arsip/inaktif/_hasil_import.html", {"error": str(e)})
+    if simpan:
+        catat(request, "import", "ArsipInaktif", "", f"{hasil['diimpor']} arsip ke bagian {unit.nama}")
     return render(request, "arsip/inaktif/_hasil_import.html", {"hasil": hasil, "simpan": simpan, "unit": unit})
 
 

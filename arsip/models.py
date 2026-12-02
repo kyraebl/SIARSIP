@@ -181,3 +181,35 @@ class ArsipInaktif(models.Model):
 
     def __str__(self):
         return f"{self.kode} {self.uraian[:60]}"
+
+
+class AuditLog(models.Model):
+    """Jejak aktivitas: siapa melakukan apa, kapan, dari mana. Hanya dibaca lewat admin, tidak pernah diubah."""
+
+    class Aksi(models.TextChoices):
+        LOGIN = "login", "Login berhasil"
+        LOGIN_GAGAL = "login_gagal", "Login gagal"
+        LIHAT_BERKAS = "lihat_berkas", "Lihat berkas"
+        TAMBAH = "tambah", "Tambah arsip"
+        UBAH = "ubah", "Ubah arsip"
+        HAPUS = "hapus", "Hapus arsip"
+        IMPORT = "import", "Import Excel"
+
+    waktu = models.DateTimeField(auto_now_add=True)
+    user = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    username = models.CharField(max_length=150, blank=True)  # tersimpan meski akun dihapus
+    aksi = models.CharField(max_length=20, choices=Aksi.choices)
+    objek = models.CharField(max_length=20, blank=True)       # "Arsip" / "ArsipInaktif"
+    objek_id = models.CharField(max_length=20, blank=True)
+    keterangan = models.CharField(max_length=255, blank=True)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-waktu"]
+        verbose_name = "Log aktivitas"
+        verbose_name_plural = "Log aktivitas"
+
+    def __str__(self):
+        return f"{self.waktu:%d-%m-%Y %H:%M} · {self.username or '-'} · {self.get_aksi_display()}"
