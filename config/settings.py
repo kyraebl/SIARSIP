@@ -51,6 +51,8 @@ INSTALLED_APPS = [
     'arsip',
 ]
 
+DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
+
 AUTH_USER_MODEL = "accounts.User"
 
 # Hash password: Argon2 (kuat terhadap brute force GPU). Hash lama (PBKDF2) tetap bisa dipakai

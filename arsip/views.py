@@ -437,28 +437,6 @@ def arsip_inaktif_form(request, pk=None):
 
 @login_required
 @bukan_atasan
-def arsip_inaktif_form(request, pk=None):
-    if not request.headers.get("HX-Request"):
-        return redirect("arsip_inaktif_list")
-    user = request.user
-    obj = get_object_or_404(ArsipInaktif.objects.untuk(user), pk=pk) if pk else None
-    if not obj and not user.unit_kerja:
-        messages.error(request, "Akun ini belum punya unit kerja. Atur dulu lewat halaman admin.")
-        return HttpResponse(headers={"HX-Redirect": reverse("arsip_inaktif_list")})
-
-    form = ArsipInaktifForm(request.POST or None, instance=obj)
-    if request.method == "POST" and form.is_valid():
-        a = form.save(commit=False)
-        if not obj:
-            a.unit_kerja = user.unit_kerja
-        a.save()
-        messages.success(request, "Arsip inaktif berhasil disimpan.")
-        return HttpResponse(headers={"HX-Refresh": "true"})
-    judul = "Ubah Arsip Inaktif" if obj else "Tambah Arsip Inaktif"
-    return render(request, "arsip/_modal_form_inaktif.html", {"form": form, "judul": judul})
-
-@login_required
-@bukan_atasan
 @require_POST
 def arsip_inaktif_hapus(request, pk):
     get_object_or_404(ArsipInaktif.objects.untuk(request.user), pk=pk).delete()

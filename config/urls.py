@@ -19,8 +19,4 @@ urlpatterns = [
     path("kelola-sistem/master/", RedirectView.as_view(pattern_name="admin:arsip_arsip_dashboard")),
     path("kelola-sistem/", RedirectView.as_view(pattern_name="admin:arsip_arsip_dashboard")),  # baru, harus di atas include admin
     path("kelola-sistem/", admin.site.urls),
-    re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
