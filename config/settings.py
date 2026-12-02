@@ -168,13 +168,6 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 WHITENOISE_USE_FINDERS = True
 
-USE_GDRIVE = config("USE_GDRIVE", default=False, cast=bool)
-GDRIVE_CLIENT_ID = config("GDRIVE_CLIENT_ID", default="")
-GDRIVE_CLIENT_SECRET = config("GDRIVE_CLIENT_SECRET", default="")
-GDRIVE_REFRESH_TOKEN = config("GDRIVE_REFRESH_TOKEN", default="")
-GDRIVE_FOLDER_ID = config("GDRIVE_FOLDER_ID", default="")
-GDRIVE_BUKA_DI_DRIVE = config("GDRIVE_BUKA_DI_DRIVE", default=False, cast=bool)
-
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",

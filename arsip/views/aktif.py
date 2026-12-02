@@ -1,6 +1,5 @@
 from django.http import HttpResponse, FileResponse, Http404
 from accounts.models import UnitKerja
-from googleapiclient.errors import HttpError
 from django.conf import settings
 from django.utils.formats import date_format
 from datetime import date
@@ -184,23 +183,12 @@ def arsip_berkas(request, pk):
             return redirect("arsip_list")
         return redirect(a.berkas.url)
 
-    if settings.USE_GDRIVE and not a.berkas.storage.ada(a.berkas.name):
+    if not a.berkas.storage.exists(a.berkas.name):
         Arsip.objects.filter(pk=a.pk).update(berkas="")
-        messages.error(request, "Berkas sudah dihapus dari Drive. Silakan unggah ulang.")
+        messages.error(request, "Berkas tidak ditemukan di penyimpanan. Silakan unggah ulang.")
         return redirect("arsip_list")
 
-    if settings.USE_GDRIVE and settings.GDRIVE_BUKA_DI_DRIVE:
-        return redirect(f"https://drive.google.com/file/d/{a.berkas.name}/view")
-
-    try:
-        f = a.berkas.open("rb")
-    except HttpError as e:
-        if e.resp.status == 404:
-            Arsip.objects.filter(pk=a.pk).update(berkas="")
-            messages.error(request, "Berkas tidak ditemukan di Drive (kemungkinan sudah dihapus). Silakan unggah ulang.")
-            return redirect("arsip_list")
-        raise
-
+    f = a.berkas.open("rb")
     resp = FileResponse(f, content_type="application/pdf")
     resp["Content-Disposition"] = f'inline; filename="arsip-{a.pk}.pdf"'
     resp["X-Content-Type-Options"] = "nosniff"
