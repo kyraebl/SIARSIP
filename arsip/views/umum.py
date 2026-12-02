@@ -1,0 +1,106 @@
+from django.http import HttpResponse
+from accounts.models import UnitKerja
+from datetime import date
+from functools import wraps
+from itertools import groupby
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import render
+
+
+URUTAN = ("kategori__urutan", "kategori__kode", "sub_kode", "tanggal", "id")
+
+
+def bukan_atasan(view):
+    """Atasan hanya boleh lihat rekap, tidak boleh menyentuh isi arsip."""
+    @wraps(view)
+    def _w(request, *a, **kw):
+        if request.user.is_atasan:
+            raise PermissionDenied
+        return view(request, *a, **kw)
+    return _w
+
+
+def _unit_tujuan(request, user):
+    """Unit tujuan data baru. Staf: unitnya sendiri. Admin tanpa unit: dipilih lewat parameter unit."""
+    if user.unit_kerja:
+        return user.unit_kerja
+    if user.is_admin_role:
+        pk = request.POST.get("unit") or request.GET.get("unit")
+        if pk and pk.isdigit():
+            return UnitKerja.objects.filter(pk=pk).first()
+    return None
+
+
+def _modal_pilih_unit(request, judul):
+    return render(request, "arsip/shared/_modal_pilih_unit.html", {
+        "judul": judul, "url": request.path,
+        "unit_list": UnitKerja.objects.order_by("singkatan"),
+    })
+
+
+def susun_tabel(qs):
+    """Kelompokkan per kategori > kode klasifikasi, lengkap dengan No. Berkas dan No. Item."""
+    grup = []
+    for _, per_kat in groupby(qs, key=lambda a: a.kategori_id):
+        per_kat = list(per_kat)
+        berkas = []
+        for no, (_, per_kode) in enumerate(groupby(per_kat, key=lambda a: a.sub_kode), start=1):
+            per_kode = list(per_kode)
+            berkas.append({
+                "no": no,
+                "kode": per_kode[0].kode_klasifikasi,
+                "baris": list(enumerate(per_kode, start=1)),
+            })
+        grup.append({"kategori": per_kat[0].kategori, "berkas": berkas})
+    return grup
+
+
+def _bulan(teks):
+    try:
+        y, m = map(int, teks.split("-"))
+        return date(y, m, 1)
+    except (ValueError, AttributeError):
+        return None
+
+
+def _bulan_berikut(d):
+    return date(d.year + (d.month == 12), d.month % 12 + 1, 1)
+
+
+def _periode(request, qs):
+    """Ambil rentang bulan dari ?dari=&sampai=. Default: bulan berjalan."""
+    awal = _bulan(request.GET.get("dari"))
+    akhir = _bulan(request.GET.get("sampai"))
+    if not awal:
+        awal = date.today().replace(day=1)
+    akhir = akhir or awal
+    if akhir < awal:
+        awal, akhir = akhir, awal
+    return awal, akhir
+
+
+def _filter_periode(qs, awal, akhir):
+    return qs.filter(tanggal__gte=awal, tanggal__lt=_bulan_berikut(akhir))
+
+
+def _kirim_file(request, lembar, nama_file, buat_excel_fn, buat_pdf_fn):
+    """Kirim hasil export sebagai Excel atau PDF sesuai ?tipe=. Isinya sama, hanya bentuk file."""
+    if request.GET.get("tipe") == "pdf":
+        data, jenis, ekstensi = buat_pdf_fn(lembar), "application/pdf", "pdf"
+    else:
+        data, ekstensi = buat_excel_fn(lembar), "xlsx"
+        jenis = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    resp = HttpResponse(data, content_type=jenis)
+    resp["Content-Disposition"] = f'attachment; filename="{nama_file}.{ekstensi}"'
+    return resp
+
+
+def _bagian(request, qs):
+    """Filter bagian untuk admin: ?bagian=semua atau ?bagian=<id unit>. Staf selalu unitnya sendiri."""
+    if not request.user.is_admin_role:
+        return qs, "semua", None
+    pilih = request.GET.get("bagian", "semua")
+    unit = UnitKerja.objects.filter(pk=int(pilih)).first() if pilih.isdigit() else None
+    if unit:
+        return qs.filter(unit_kerja=unit), str(unit.pk), unit
+    return qs, "semua", None

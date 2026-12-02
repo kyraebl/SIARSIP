@@ -11,7 +11,7 @@ from .exports import BULAN
 from .forms import ImportExcelForm
 from .importer import ImportGagal, proses_import
 from .models import Arsip, ArsipInaktif
-from .views import _tahun, rekap_bagian, rekap_jenis_sifat, rekap_klasifikasi
+from .views.dashboard import _tahun, rekap_bagian, rekap_jenis_sifat, rekap_klasifikasi
 from unfold.decorators import display
 from .importer import ImportGagal, proses_import, proses_import_inaktif
 from datetime import date
