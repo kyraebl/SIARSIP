@@ -490,7 +490,7 @@ def arsip_inaktif_import(request):
         hasil = proses_import_inaktif(form.cleaned_data["file"], user, simpan=simpan, unit=unit)
     except ImportGagal as e:
         return render(request, "arsip/_hasil_import_inaktif.html", {"error": str(e)})
-    return render(request, "arsip/_hasil_import_inaktif.html", {"hasil": hasil, "simpan": simpan})
+    return render(request, "arsip/_hasil_import_inaktif.html", {"hasil": hasil, "simpan": simpan, "unit": unit})
 
 @login_required
 @bukan_atasan

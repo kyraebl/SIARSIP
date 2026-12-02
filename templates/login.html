@@ -2,8 +2,8 @@
 {% load static %}
 {% block title %}Masuk · SIARSIP{% endblock %}
 {% block body %}
-<div class="relative grid min-h-screen overflow-hidden lg:grid-cols-2">
-  <div class="relative hidden items-center bg-white px-16 pb-24 lg:flex">
+<div class="relative grid min-h-screen overflow-hidden md:grid-cols-2">
+  <div class="relative hidden items-center bg-white px-16 pb-24 md:flex">
     <div class="absolute left-16 top-12 flex items-center gap-3">
       <img src="{% static 'logo-icon.png' %}" alt="Logo Dewan Sumber Daya Air Nasional" class="h-14 w-auto">
       <p class="text-base font-bold leading-tight text-blue-900">Dewan<br>Sumber Daya Air<br>Nasional</p>
@@ -14,9 +14,9 @@
     </div>
   </div>
 
-  <div class="flex items-center justify-center bg-white p-8 lg:pb-24">
+<div class="flex items-center justify-center bg-white p-8 pb-32 md:pb-24">
     <div class="relative z-10 w-full max-w-sm">
-      <div class="mb-8 flex items-center gap-3 lg:hidden">
+      <div class="mb-8 flex items-center gap-3 md:hidden">
         <img src="{% static 'logo-icon.png' %}" alt="Logo Dewan Sumber Daya Air Nasional" class="h-14 w-auto">
         <p class="text-base font-bold leading-tight text-blue-900">Dewan<br>Sumber Daya Air<br>Nasional</p>
       </div>
@@ -42,8 +42,8 @@
     </div>
   </div>
 
-  <svg class="pointer-events-none absolute inset-x-0 bottom-0 hidden h-48 w-full lg:block" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true"
-       style="-webkit-mask-image:linear-gradient(to right,#000 45%,transparent 100%);mask-image:linear-gradient(to right,#000 45%,transparent 100%)">
+<svg class="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full md:h-48" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true"
+     style="-webkit-mask-image:linear-gradient(to right,#000 45%,transparent 100%);mask-image:linear-gradient(to right,#000 45%,transparent 100%)">
     <path d="M0 70 C 90 30 210 30 300 70 S 510 110 600 70 V200 H0 Z" fill="#6EC3EA"/>
     <path d="M0 105 C 90 65 210 65 300 105 S 510 145 600 105 V200 H0 Z" fill="#3B8CC8"/>
     <path d="M0 140 C 90 100 210 100 300 140 S 510 180 600 140 V200 H0 Z" fill="#2B50A8"/>
