@@ -87,8 +87,10 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         ("Akses", {"fields": ("role", "unit_kerja")}),
     )
     list_display = ("username", "first_name", "unit_kerja", "peran", "is_active")
-    list_filter = ("unit_kerja", "role", "is_active")
-    search_fields = ("username", "first_name")
+    list_filter = ()
+    search_fields = ()
+    list_select_related = ("unit_kerja",)
+    change_list_template = "admin/accounts/user_change_list.html"
     ordering = ("username",)
 
     @admin.display(description="Peran")
@@ -116,3 +118,4 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
 @admin.register(UnitKerja)
 class UnitKerjaAdmin(ModelAdmin):
     list_display = ("singkatan", "nama", "uraian_bebas")
+    change_list_template = "admin/accounts/unitkerja_change_list.html"

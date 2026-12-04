@@ -1,0 +1,183 @@
+<style>
+  div:has(> #changelist-actions-wrapper) { display: none !important; }  
+  .ta-info { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem 1.5rem; margin-bottom:.5rem; font-size:.75rem; color:#1e293b; }
+  .ta-info b { color:#0f172a; }
+  .ta-right { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; }
+  .ta-legend { display:flex; flex-wrap:wrap; gap:.25rem 1rem; margin:0; padding:0; list-style:none; }
+  .ta-legend li { display:flex; align-items:center; gap:.375rem; }
+  .ta-dot { width:.75rem; height:.75rem; border-radius:.125rem; border:1px solid; }
+  .ta-hapus-semua { height:2rem; padding:0 .75rem; font-size:.75rem; font-weight:600; color:#dc2626; background:#fff; border:1px solid #fca5a5; border-radius:.5rem; cursor:pointer; }
+  .ta-hapus-semua:hover { background:#fef2f2; }
+  .ta .p-unit { background:#eff6ff; color:#234A9A; font-weight:600; }
+
+  .ta-wrap { overflow-x:auto; background:#fff; border:1px solid #e2e8f0; border-radius:.75rem; }
+  .ta { width:100%; border-collapse:collapse; font-size:.875rem; color:#1e293b; }
+  .ta thead { background:#234A9A; color:#fff; }
+  .ta th, .ta td { padding:.625rem .5rem; }
+  .ta th { font-weight:600; text-align:center; }
+  .ta td { border-bottom:1px solid #f1f5f9; vertical-align:top; }
+  .ta .c { text-align:center; }
+  .ta .nw { white-space:nowrap; }
+  .ta .w { background:#fff; }
+  .ta .ta-amber td:not(.w) { background:#fffbeb; }
+  .ta .ta-sky td:not(.w) { background:#f0f9ff; }
+  .ta tr.selected td { background:#dbeafe !important; }
+  .ta .grup { padding:.5rem 1rem; text-align:left; font-weight:600; color:#1e40af; background:#eff6ff; border-bottom:1px solid #dbeafe; }
+  .ta .kode { font-weight:600; color:#234A9A; }
+  .ta .uraian { min-width:14rem; max-width:24rem; }
+  .ta input[type=checkbox] { width:1rem; height:1rem; cursor:pointer; }
+  .ta .pill { display:inline-block; padding:.25rem .625rem; border-radius:9999px; font-size:.75rem; font-weight:500; white-space:nowrap; }
+  .ta .p-ok { background:#ecfdf5; color:#047857; }
+  .ta .p-warn { background:#fffbeb; color:#92400e; }
+  .ta .p-bad { background:#fef2f2; color:#b91c1c; }
+  .ta .p-nomor { background:#fde68a; color:#78350f; }
+  .ta .p-berkas { background:#bae6fd; color:#0c4a6e; }
+  .ta .catatan { display:inline-flex; flex-direction:column; align-items:center; gap:.25rem; min-width:10rem; }
+  .ta .lengkap { font-size:.75rem; font-weight:500; color:#047857; }
+  .ta .lihat { display:inline-flex; align-items:center; gap:.375rem; padding:.25rem .5rem; border-radius:.5rem; font-weight:500; color:#234A9A; text-decoration:none; }
+  .ta .lihat:hover { background:#eff6ff; }
+  .ta .ubah { display:inline-flex; padding:.5rem; border-radius:.5rem; color:#047857; }
+  .ta .ubah:hover { background:#ecfdf5; }
+</style>
+
+<div class="ta-info">
+  <p role="status" style="margin:0"><b>{{ cl.result_count }}</b> arsip ditampilkan</p>
+  <div class="ta-right">
+    <ul class="ta-legend" aria-label="Keterangan warna baris">
+      <li><span class="ta-dot" style="background:#fffbeb;border-color:#fcd34d"></span>Nomor surat belum keluar</li>
+      <li><span class="ta-dot" style="background:#f0f9ff;border-color:#7dd3fc"></span>Soft file belum diunggah</li>
+    </ul>
+    {% if action_form and cl.result_count %}
+    <button type="button" id="ta-hapus" class="ta-hapus-semua">Hapus</button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="ta-wrap">
+  <table class="ta">
+    <caption style="display:none">Daftar isi berkas arsip, dikelompokkan per kategori klasifikasi</caption>
+    <thead>
+      <tr>
+        <th scope="col"><input type="checkbox" id="action-toggle" class="action-toggle" aria-label="Pilih semua"></th>
+        <th scope="col">No. berkas</th>
+        <th scope="col">No. item</th>
+        <th scope="col">Kode klasifikasi</th>
+        <th scope="col">Uraian informasi</th>
+        <th scope="col">Tanggal</th>
+        <th scope="col">Jumlah</th>
+        <th scope="col">Keterangan</th>
+        <th scope="col">Keamanan</th>
+        <th scope="col">Bagian</th>
+        <th scope="col">Catatan arsip</th>
+        <th scope="col">Berkas</th>
+        <th scope="col">Aksi</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for g in grup %}
+      <tr><th scope="colgroup" colspan="13" class="grup">{{ g.kategori.nama|default:g.kategori.kode }}</th></tr>
+        {% for b in g.berkas %}
+          {% for no_item, a in b.baris %}
+          <tr class="{% if a.warna_baris == 'bg-amber-50' %}ta-amber{% elif a.warna_baris == 'bg-sky-50' %}ta-sky{% endif %}">
+            <td class="c"><input type="checkbox" name="_selected_action" value="{{ a.pk }}" class="action-select" aria-label="Pilih arsip {{ a.kode_klasifikasi }}"></td>
+            {% if forloop.first %}<td rowspan="{{ b.baris|length }}" class="w c" style="font-weight:500">{{ b.no }}</td>{% endif %}
+            <td class="c">{{ no_item }}</td>
+            {% if forloop.first %}<td rowspan="{{ b.baris|length }}" class="w c nw kode">{{ b.kode }}</td>{% endif %}
+            <td class="uraian">{{ a.uraian }}</td>
+            <td class="c nw">{{ a.tanggal|date:"d M Y" }}</td>
+            <td class="c nw">{{ a.jumlah_tampil }}</td>
+            <td class="c">{{ a.get_keterangan_display }}</td>
+            <td class="c">
+                <span class="pill {% if a.keamanan == 'rahasia' %}p-bad{% elif a.keamanan == 'terbatas' %}p-warn{% else %}p-ok{% endif %}">{{ a.get_keamanan_display }}</span>
+            </td>
+            <td class="c nw">
+                <span class="pill p-unit" title="{{ a.unit_kerja.nama }}">{{ a.unit_kerja.singkatan }}</span>
+            </td>
+            <td class="c">
+              <div class="catatan">
+                {% for kode, teks in a.catatan %}
+                <span class="pill {% if kode == 'nomor' %}p-nomor{% else %}p-berkas{% endif %}">{{ teks }}</span>
+                {% empty %}
+                <span class="lengkap">Lengkap</span>
+                {% endfor %}
+              </div>
+            </td>
+            <td class="c nw">
+              {% if a.file_fisik_ada %}
+              <a class="lihat" href="{% url 'arsip_berkas' a.pk %}" target="_blank" rel="noopener">
+                <svg width="16" height="16" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                Lihat
+              </a>
+              {% else %}<span style="color:#64748b">-</span>{% endif %}
+            </td>
+            <td class="c nw">
+              <a class="ubah" href="{% url 'admin:arsip_arsip_change' a.pk %}" title="Ubah" aria-label="Ubah arsip">
+                <svg width="20" height="20" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        {% endfor %}
+      {% empty %}
+      <tr><td colspan="13" style="padding:3.5rem 1rem;text-align:center">
+        <p style="margin:0;font-weight:500;color:#334155">Tidak ada arsip yang cocok</p>
+        <p style="margin:.25rem 0 0;color:#1e293b">Ubah kata kunci atau pilihan bulan, lalu coba lagi.</p>
+      </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+(function () {
+  var tombol = document.getElementById('ta-hapus');
+  if (!tombol) return;
+  var overlay, judul, teks, btnYa;
+
+  function tutup() { overlay.style.display = 'none'; }
+
+  function buat() {
+    overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.5);padding:1rem';
+    overlay.innerHTML =
+      '<div role="alertdialog" aria-modal="true" style="width:100%;max-width:24rem;background:#fff;border-radius:1rem;padding:1.5rem;text-align:center;box-shadow:0 20px 25px -5px rgba(0,0,0,.2)">' +
+        '<h2 data-judul style="font-size:1.125rem;font-weight:600;color:#0f172a;margin:0"></h2>' +
+        '<p data-teks style="margin:.5rem 0 0;font-size:.875rem;color:#475569"></p>' +
+        '<div style="display:flex;gap:.75rem;margin-top:1.5rem">' +
+          '<button type="button" data-batal style="flex:1;padding:.5rem .75rem;border:1px solid #cbd5e1;border-radius:.5rem;background:#fff;color:#334155;font-size:.875rem;font-weight:500;cursor:pointer">Batal</button>' +
+          '<button type="button" data-ya style="flex:1;padding:.5rem .75rem;border:0;border-radius:.5rem;background:#dc2626;color:#fff;font-size:.875rem;font-weight:500;cursor:pointer">Ya, hapus</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    judul = overlay.querySelector('[data-judul]');
+    teks = overlay.querySelector('[data-teks]');
+    btnYa = overlay.querySelector('[data-ya]');
+
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) tutup(); });
+    overlay.querySelector('[data-batal]').addEventListener('click', tutup);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay.style.display === 'flex') tutup();
+    });
+    btnYa.addEventListener('click', function () {
+      tutup();
+      document.getElementById('changelist-form')
+        .requestSubmit(document.getElementById('btn-hapus-terpilih'));
+    });
+  }
+
+  tombol.addEventListener('click', function () {
+    if (!overlay) buat();
+    var n = document.querySelectorAll('input.action-select:checked').length;
+    if (n === 0) {
+      judul.textContent = 'Belum ada yang dipilih';
+      teks.textContent = 'Centang dulu arsip yang mau dihapus.';
+      btnYa.style.display = 'none';
+    } else {
+      judul.textContent = 'Yakin hapus ' + n + ' data terpilih?';
+      teks.textContent = 'Data yang dihapus tidak bisa dikembalikan.';
+      btnYa.style.display = '';
+    }
+    overlay.style.display = 'flex';
+  });
+})();
+</script>

@@ -3,25 +3,15 @@
 <div id="changelist-actions" class="actions mx-1 text-white {% if not cl.model_admin.list_fullwidth %}mx-auto{% endif %}" x-bind:style="'width: ' + changeListWidth + 'px'">
     <div class="bg-primary-600 flex flex-col gap-3 p-1.5 rounded-default dark:bg-primary-500 sm:flex-row sm:items-center lg:items-center">
         {% block actions %}
-            <div class="group primary flex flex-row gap-2 lg:flex-row" x-data="{action: '', selectAcross: 0}">
+            <div class="group primary flex flex-row gap-2 lg:flex-row">
                 {% block actions-form %}
-                    {% for field in action_form %}
-                        {% if field.label %}
-                            <label>
-                                {{ field.label }}
-                        {% endif %}
-
-                        {{ field }}
-
-                        {% if field.label %}
-                            </label>
-                        {% endif %}
-                    {% endfor %}
+                    <input type="hidden" name="action" value="delete_selected">
+                    <input type="hidden" name="post" value="yes">
                 {% endblock %}
 
                 {% block actions-submit %}
-                    <button type="submit" x-show="action" class="bg-primary-900 cursor-pointer flex font-medium items-center justify-center px-3 py-1 rounded-default text-sm text-white whitespace-nowrap" title="Terapkan aksi yang dipilih" name="index" value="{{ action_index|default:0 }}">
-                        Terapkan
+                    <button type="submit" id="btn-hapus-terpilih" class="bg-primary-900 cursor-pointer flex font-medium items-center justify-center px-3 py-1 rounded-default text-sm text-white whitespace-nowrap" title="Hapus objek yang dipilih" name="index" value="{{ action_index|default:0 }}">
+                        Hapus
                     </button>
                 {% endblock %}
             </div>
@@ -60,3 +50,46 @@
         {% endblock %}
     </div>
 </div>
+
+<script>
+(function () {
+  var btn = document.getElementById('btn-hapus-terpilih');
+  if (!btn || btn.dataset.bound) return;
+  btn.dataset.bound = '1';
+
+  var overlay;
+  function buatModal() {
+    overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.5);padding:1rem';
+    overlay.innerHTML =
+      '<div role="alertdialog" aria-modal="true" style="width:100%;max-width:24rem;background:#fff;border-radius:1rem;padding:1.5rem;text-align:center;box-shadow:0 20px 25px -5px rgba(0,0,0,.2)">' +
+        '<h2 id="hapus-judul" style="font-size:1.125rem;font-weight:600;color:#0f172a;margin:0"></h2>' +
+        '<p style="margin:.5rem 0 0;font-size:.875rem;color:#475569">Data yang dihapus tidak bisa dikembalikan.</p>' +
+        '<div style="display:flex;gap:.75rem;margin-top:1.5rem">' +
+          '<button type="button" data-batal style="flex:1;padding:.5rem .75rem;border:1px solid #cbd5e1;border-radius:.5rem;background:#fff;color:#334155;font-size:.875rem;font-weight:500;cursor:pointer">Batal</button>' +
+          '<button type="button" data-ya style="flex:1;padding:.5rem .75rem;border:0;border-radius:.5rem;background:#dc2626;color:#fff;font-size:.875rem;font-weight:500;cursor:pointer">Ya, hapus</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) tutup(); });
+    overlay.querySelector('[data-batal]').addEventListener('click', tutup);
+    overlay.querySelector('[data-ya]').addEventListener('click', function () {
+      tutup();
+      btn.form.requestSubmit(btn);   // submit dgn name="index" tetap terkirim
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay.style.display === 'flex') tutup();
+    });
+  }
+  function tutup() { overlay.style.display = 'none'; }
+
+  btn.addEventListener('click', function (e) {
+    e.preventDefault();
+    var n = document.querySelectorAll('input.action-select:checked').length;
+    if (!overlay) buatModal();
+    overlay.querySelector('#hapus-judul').textContent = 'Yakin hapus ' + n + ' data terpilih?';
+    overlay.style.display = 'flex';
+  });
+})();
+</script>

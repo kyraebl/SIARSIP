@@ -5,6 +5,7 @@ from django.shortcuts import render
 from django.template.response import TemplateResponse
 from django.urls import path
 from unfold.admin import ModelAdmin
+from urllib3 import request
 
 from accounts.models import UnitKerja
 from .exports import BULAN
@@ -17,13 +18,40 @@ from .importer import ImportGagal, proses_import, proses_import_inaktif
 from datetime import date
 from django.utils.formats import date_format
 from master.models import Kategori
+from django.shortcuts import redirect, render
+from .views.umum import URUTAN, susun_tabel
+from .audit import catat
+from django.conf import settings
+
+class AuditMixin:
+    """Catat tambah/ubah/hapus dari halaman admin ke Log Aktivitas."""
+    nama_objek = ""   
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        catat(request, "ubah" if change else "tambah", self.nama_objek, obj.pk, str(obj))
+
+    def delete_model(self, request, obj):
+        pk, ket = obj.pk, str(obj)
+        super().delete_model(request, obj)
+        catat(request, "hapus", self.nama_objek, pk, ket)
+
+    def delete_queryset(self, request, queryset):
+        daftar = [(o.pk, str(o)) for o in queryset]
+        super().delete_queryset(request, queryset)
+        for pk, ket in daftar:
+            catat(request, "hapus", self.nama_objek, pk, ket)
 
 @admin.register(Arsip)
-class ArsipAdmin(ModelAdmin):
+class ArsipAdmin(AuditMixin, ModelAdmin):
+    nama_objek = "Arsip"
     list_display = ("kode_klasifikasi", "uraian", "tanggal", "jumlah",
                     "keterangan", "keamanan", "unit_kerja")
     readonly_fields = ("uraian",)
     list_before_template = "admin/arsip/panel_aktif.html"
+    ordering = URUTAN
+    list_select_related = ("kategori", "kode_tujuan", "unit_kerja")
+    change_list_template = "admin/arsip/arsip_change_list.html"
 
     def get_search_results(self, request, queryset, search_term):
         term = search_term.strip()
@@ -111,15 +139,26 @@ class ArsipAdmin(ModelAdmin):
             hasil = proses_import(form.cleaned_data["file"], request.user, simpan=simpan, unit=unit)
         except ImportGagal as e:
             return render(request, tmpl, {"error": str(e)})
+        if simpan and hasil["diimpor"]:
+            catat(request, "import", "Arsip", "", f"{hasil['diimpor']} arsip ke bagian {unit.nama}")
         return render(request, tmpl, {
             "hasil": hasil, "simpan": simpan, "unit": unit,
             "cek_awal": bool(hasil["galat"] or hasil["belum_nomor"]),
         })
 
     def changelist_view(self, request, extra_context=None):
+        if "o" in request.GET:
+            q = request.GET.copy()
+            q.pop("o")
+            return redirect(f"{request.path}?{q.urlencode()}" if q else request.path)
+
         batas = Arsip.objects.aggregate(a=Min("tanggal"), b=Max("tanggal"))
         th = request.GET.get("tanggal__year", "")
         tm = request.GET.get("tanggal__month", "")
+        if "o" in request.GET:
+            q = request.GET.copy()
+            q.pop("o")
+            return redirect(f"{request.path}?{q.urlencode()}" if q else request.path)
         extra_context = {
             **(extra_context or {}),
             "export_units": UnitKerja.objects.order_by("id"),
@@ -129,8 +168,13 @@ class ArsipAdmin(ModelAdmin):
             "pa_q": request.GET.get("q", ""),
             "pa_kat": request.GET.get("kategori__kode", ""),
             "pa_bulan": f"{th}-{int(tm):02d}" if th.isdigit() and tm.isdigit() else "",
+            "pa_unit": request.GET.get("unit_kerja", ""),
         }
-        return super().changelist_view(request, extra_context=extra_context)
+        response = super().changelist_view(request, extra_context=extra_context)
+        cl = (getattr(response, "context_data", None) or {}).get("cl")
+        if cl is not None:
+            response.context_data["grup"] = susun_tabel(cl.result_list)
+        return response
 
     def save_model(self, request, obj, form, change):
         if not change:
@@ -141,12 +185,16 @@ class ArsipAdmin(ModelAdmin):
         return ("created_by",)
 
 @admin.register(ArsipInaktif)
-class ArsipInaktifAdmin(ModelAdmin):
+class ArsipInaktifAdmin(AuditMixin, ModelAdmin):
+    nama_objek = "ArsipInaktif"
     list_display = (
         "no_berkas_", "no_urut_", "kode", "indeks", "uraian", "tahun",
         "jumlah_", "asli_copy", "box", "keamanan", "lokasi_simpan_", "bagian",
     )
     list_before_template = "admin/arsip/panel_inaktif.html"
+    ordering = ("unit_kerja_id", "kode", "no_berkas", "no_urut", "id")
+    list_select_related = ("unit_kerja",)
+    change_list_template = "admin/arsip/arsipinaktif_change_list.html"
 
     def get_search_results(self, request, queryset, search_term):
         term = search_term.strip()
@@ -180,6 +228,8 @@ class ArsipInaktifAdmin(ModelAdmin):
             hasil = proses_import_inaktif(form.cleaned_data["file"], request.user, simpan=simpan, unit=unit)
         except ImportGagal as e:
             return render(request, tmpl, {"error": str(e)})
+        if simpan and hasil["diimpor"]:
+            catat(request, "import", "ArsipInaktif", "", f"{hasil['diimpor']} arsip ke bagian {unit.nama}")
         return render(request, tmpl, {
             "hasil": hasil, "simpan": simpan, "unit": unit, "cek_awal": bool(hasil["galat"]),
         })
@@ -227,9 +277,14 @@ class AuditLogAdmin(ModelAdmin):
     list_display = ("waktu", "username", "aksi", "objek", "objek_id", "keterangan", "ip")
     list_filter = ("aksi", "objek", ("user", admin.RelatedOnlyFieldListFilter))
     search_fields = ("username", "keterangan", "objek_id", "ip")
-    date_hierarchy = "waktu"
     ordering = ("-waktu",)
+    list_before_template = "admin/arsip/panel_log.html"
+    change_list_template = "admin/arsip/auditlog_change_list.html"
 
+    def changelist_view(self, request, extra_context=None):
+        extra_context = {**(extra_context or {}), "log_hari": getattr(settings, "AUDIT_RETENTION_DAYS", 90)}
+        return super().changelist_view(request, extra_context=extra_context)
+    
     def has_module_permission(self, request):
         return request.user.is_active and request.user.is_superuser
 

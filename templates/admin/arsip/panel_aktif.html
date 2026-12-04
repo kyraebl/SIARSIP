@@ -113,7 +113,7 @@
         </div>
       </details>
 
-      <a href="{{ add_url }}" class="pa-btn pa-pri">
+      <a href="{{ add_url }}" class="pa-btn pa-pri" data-modal-form data-judul="Tambah Arsip"></a>
         <svg width="16" height="16" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
         Tambah Arsip
       </a>
@@ -128,6 +128,15 @@
     <div>
       <label for="pa-bulan">Bulan</label>
       <input id="pa-bulan" type="month" value="{{ pa_bulan }}">
+    </div>
+    <div>
+      <label for="pa-unit">Bagian</label>
+      <select id="pa-unit" name="unit_kerja">
+        <option value="">Semua bagian</option>
+        {% for u in export_units %}
+        <option value="{{ u.pk }}"{% if pa_unit == u.pk|stringformat:"s" %} selected{% endif %}>{{ u.singkatan }} — {{ u.nama }}</option>
+        {% endfor %}
+      </select>
     </div>
     <div>
       <label for="pa-kat">Kategori klasifikasi</label>
@@ -177,7 +186,9 @@
     campur.forEach(function (el) { el.disabled = false; });
   });
   bulan.addEventListener('change', kirim);
+  document.getElementById('pa-unit').addEventListener('change', kirim);
   document.getElementById('pa-kat').addEventListener('change', kirim);
   document.getElementById('pa-q').addEventListener('search', function () { if (this.value === '') kirim(); });
 })();
 </script>
+{% include "admin/arsip/_modal_form.html" %}

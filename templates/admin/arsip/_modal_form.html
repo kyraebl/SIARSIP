@@ -1,0 +1,77 @@
+<style>
+  .mf-overlay { position:fixed; inset:0; z-index:9999; display:none; align-items:flex-start; justify-content:center; padding:2rem 1rem; overflow-y:auto; background:rgba(15,23,42,.5); }
+  .mf-dialog { display:flex; flex-direction:column; width:100%; max-width:52rem; margin:auto; background:#fff; border-radius:1rem; box-shadow:0 20px 25px -5px rgba(0,0,0,.25); overflow:hidden; }
+  .mf-head { display:flex; align-items:center; justify-content:space-between; padding:1rem 1.5rem; border-bottom:1px solid #e2e8f0; }
+  .mf-head h2 { margin:0; font-size:1.125rem; font-weight:600; color:#0f172a; }
+  .mf-x { padding:.25rem .6rem; font-size:1.5rem; line-height:1; color:#64748b; cursor:pointer; background:none; border:0; border-radius:.5rem; }
+  .mf-x:hover { background:#f1f5f9; color:#0f172a; }
+  .mf-body { position:relative; height:min(72vh, 42rem); background:#fff; }
+  .mf-body iframe { display:block; width:100%; height:100%; border:0; }
+  .mf-load { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:.875rem; color:#475569; background:#fff; }
+</style>
+
+<script>
+(function () {
+  if (window.__modalForm) return;   // cukup dipasang sekali per halaman
+  window.__modalForm = true;
+
+  var overlay, body, judul;
+
+  function buat() {
+    overlay = document.createElement('div');
+    overlay.className = 'mf-overlay';
+    overlay.innerHTML =
+      '<div class="mf-dialog" role="dialog" aria-modal="true" aria-labelledby="mf-judul">' +
+        '<div class="mf-head"><h2 id="mf-judul"></h2>' +
+        '<button type="button" class="mf-x" aria-label="Tutup">&times;</button></div>' +
+        '<div class="mf-body"></div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    body = overlay.querySelector('.mf-body');
+    judul = overlay.querySelector('#mf-judul');
+    overlay.querySelector('.mf-x').addEventListener('click', function () { tutup(false); });
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) tutup(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay.style.display === 'flex') tutup(false);
+    });
+  }
+
+  function tutup(muatUlang) {
+    overlay.style.display = 'none';
+    body.innerHTML = '';
+    document.body.style.overflow = '';
+    if (muatUlang) location.reload();
+  }
+
+  function buka(href, teks) {
+    if (!overlay) buat();
+    var u = new URL(href, location.href);
+    u.searchParams.set('_popup', '1');          // mode popup bawaan admin: tanpa sidebar & header
+
+    judul.textContent = teks;
+    body.innerHTML = '<div class="mf-load">Memuat formulir...</div>';
+    var frame = document.createElement('iframe');
+    frame.title = teks;
+    frame.addEventListener('load', function () {
+      var load = body.querySelector('.mf-load');
+      if (load) load.remove();
+      try {
+        // setelah simpan berhasil, admin membalas halaman popup_response
+        if (frame.contentDocument && frame.contentDocument.querySelector('[data-popup-response]')) tutup(true);
+      } catch (err) { /* abaikan */ }
+    });
+    frame.src = u.toString();
+    body.appendChild(frame);
+
+    document.body.style.overflow = 'hidden';
+    overlay.style.display = 'flex';
+  }
+
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-modal-form]');
+    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    buka(a.href, a.getAttribute('data-judul') || '');
+  });
+})();
+</script>

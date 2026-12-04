@@ -1,0 +1,129 @@
+<style>
+  .pl-bar { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; margin-bottom:1rem; }
+  .pl-wrap { position:relative; }
+  .pl-btn { display:inline-flex; align-items:center; gap:.5rem; height:2.5rem; padding:0 1rem; font-size:.875rem; font-weight:600; color:#234A9A; background:#fff; border:1px solid #234A9A; border-radius:.5rem; cursor:pointer; }
+  .pl-btn:hover, .pl-btn[aria-expanded="true"] { background:#eff6ff; }
+  .pl-pop { position:absolute; left:0; top:calc(100% + .5rem); z-index:50; width:21rem; max-width:calc(100vw - 2rem); padding:1.25rem; background:#fff; border:1px solid #e2e8f0; border-radius:.75rem; box-shadow:0 10px 25px -5px rgba(0,0,0,.15); }
+  .pl-pop[hidden] { display:none; }
+  .pl-pop label { display:block; margin:0 0 .25rem; font-size:.8125rem; font-weight:500; color:#334155; }
+  .pl-pop select, .pl-pop input { width:100%; height:2.5rem; padding:0 .75rem; font-size:.875rem; color:#0f172a; background:#fff; border:1px solid #cbd5e1; border-radius:.5rem; }
+  .pl-field { margin-bottom:.875rem; }
+  .pl-field[hidden] { display:none; }
+  .pl-grid { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
+  .pl-act { display:flex; gap:.75rem; margin-top:1.25rem; }
+  .pl-act button { flex:1; height:2.5rem; font-size:.875rem; font-weight:600; border-radius:.5rem; cursor:pointer; }
+  .pl-reset { color:#334155; background:#fff; border:1px solid #cbd5e1; }
+  .pl-ok { color:#fff; background:#234A9A; border:0; }
+  .pl-err { margin:.5rem 0 0; font-size:.8125rem; color:#b91c1c; }
+  .pl-note { margin:0; font-size:.8125rem; color:#475569; }
+</style>
+
+<div class="pl-bar">
+  <div class="pl-wrap">
+    <button type="button" id="pl-btn" class="pl-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="pl-pop">
+      <svg width="18" height="18" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+      <span id="pl-label">Waktu</span>
+      <svg width="16" height="16" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+    </button>
+
+    <div id="pl-pop" class="pl-pop" role="dialog" aria-label="Filter waktu" hidden>
+      <div class="pl-field">
+        <label for="pl-mode">Tampilkan per</label>
+        <select id="pl-mode">
+          <option value="semua">Semua Watu</option>
+          <option value="bulan">Bulan</option>
+          <option value="tanggal">Tanggal</option>
+        </select>
+      </div>
+      <div class="pl-field" id="pl-f-bulan" hidden>
+        <label for="pl-bulan">Bulan</label>
+        <input type="month" id="pl-bulan">
+      </div>
+      <div class="pl-field pl-grid" id="pl-f-tanggal" hidden>
+        <div><label for="pl-dari">Dari tanggal</label><input type="date" id="pl-dari"></div>
+        <div><label for="pl-sampai">Sampai tanggal</label><input type="date" id="pl-sampai"></div>
+      </div>
+      <p id="pl-err" class="pl-err" role="alert" hidden></p>
+      <div class="pl-act">
+        <button type="button" id="pl-reset" class="pl-reset">Reset</button>
+        <button type="button" id="pl-ok" class="pl-ok">Terapkan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var GTE = 'waktu__date__gte', LTE = 'waktu__date__lte';
+  var $ = function (id) { return document.getElementById(id); };
+  var btn = $('pl-btn'), pop = $('pl-pop'), mode = $('pl-mode');
+  var fBulan = $('pl-f-bulan'), fTgl = $('pl-f-tanggal'), err = $('pl-err');
+  var bulan = $('pl-bulan'), dari = $('pl-dari'), sampai = $('pl-sampai');
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function tgl(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function fmt(d, opt) { return d.toLocaleDateString('id-ID', opt); }
+  function hariTerakhir(y, m) { return new Date(y, m, 0).getDate(); }
+
+  // baca filter aktif dari URL -> isi form + label tombol
+  var q = new URLSearchParams(location.search);
+  var g = q.get(GTE), l = q.get(LTE);
+  if (g && l && /^\d{4}-\d{2}-\d{2}$/.test(g) && /^\d{4}-\d{2}-\d{2}$/.test(l)) {
+    var a = tgl(g), b = tgl(l);
+    var penuhBulan = a.getDate() === 1 && b.getFullYear() === a.getFullYear() &&
+                     b.getMonth() === a.getMonth() && b.getDate() === hariTerakhir(b.getFullYear(), b.getMonth() + 1);
+    if (penuhBulan) {
+      mode.value = 'bulan';
+      bulan.value = a.getFullYear() + '-' + pad(a.getMonth() + 1);
+      $('pl-label').textContent = fmt(a, { month: 'long', year: 'numeric' });
+    } else {
+      mode.value = 'tanggal';
+      dari.value = g; sampai.value = l;
+      $('pl-label').textContent = (g === l)
+        ? fmt(a, { day: 'numeric', month: 'short', year: 'numeric' })
+        : fmt(a, { day: 'numeric', month: 'short' }) + ' – ' + fmt(b, { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+  }
+
+  function tampil() {
+    fBulan.hidden = mode.value !== 'bulan';
+    fTgl.hidden = mode.value !== 'tanggal';
+    err.hidden = true;
+  }
+  mode.addEventListener('change', tampil);
+  tampil();
+
+  function buka(v) {
+    pop.hidden = !v;
+    btn.setAttribute('aria-expanded', v ? 'true' : 'false');
+  }
+  btn.addEventListener('click', function () { buka(pop.hidden); });
+  document.addEventListener('click', function (e) {
+    if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) buka(false);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') buka(false); });
+
+  function kirim(gte, lte) {
+    var p = new URLSearchParams(location.search);
+    ['p', 'e', GTE, LTE].forEach(function (k) { p.delete(k); });
+    if (gte && lte) { p.set(GTE, gte); p.set(LTE, lte); }
+    var s = p.toString();
+    location.href = location.pathname + (s ? '?' + s : '');
+  }
+  function salah(t) { err.textContent = t; err.hidden = false; }
+
+  $('pl-reset').addEventListener('click', function () { kirim(); });
+  $('pl-ok').addEventListener('click', function () {
+    if (mode.value === 'semua') return kirim();
+    if (mode.value === 'bulan') {
+      if (!bulan.value) return salah('Pilih bulannya dulu.');
+      var p = bulan.value.split('-'), y = +p[0], m = +p[1];
+      return kirim(y + '-' + pad(m) + '-01', y + '-' + pad(m) + '-' + pad(hariTerakhir(y, m)));
+    }
+    if (!dari.value) return salah('Isi tanggal awal dulu.');
+    var d1 = dari.value, d2 = sampai.value || dari.value;
+    if (d2 < d1) { var t = d1; d1 = d2; d2 = t; }
+    kirim(d1, d2);
+  });
+})();
+</script>
