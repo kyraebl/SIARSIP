@@ -1,3 +1,4 @@
+import os
 from datetime import date
 
 from django.test import TestCase
@@ -6,7 +7,7 @@ from django.urls import reverse
 from accounts.models import UnitKerja, User
 from master.models import Kategori
 
-from .models import Arsip
+from .models import Arsip, AuditLog
 
 
 class RekapBagianTests(TestCase):
@@ -130,3 +131,193 @@ class RekapBagianTests(TestCase):
         _, response = self.rekap(self.admin, tahun=2025)
 
         self.assertContains(response, '<input type="hidden" name="tahun" value="2025">', html=True)
+
+import shutil
+import tempfile
+from io import BytesIO
+from zoneinfo import ZoneInfo
+from datetime import datetime
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from openpyxl import load_workbook
+
+from .models import SuratKeluar
+
+WIB = ZoneInfo("Asia/Jakarta")
+PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"
+HX = {"HTTP_HX_REQUEST": "true"}
+
+
+class SuratKeluarTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.um = Kategori.objects.create(kode="UM", nama="Umum")
+        cls.hk = Kategori.objects.create(kode="HK", nama="Hukum")
+        cls.tu = UnitKerja.objects.create(nama="Tata Usaha", singkatan="TU")
+        cls.staf = User.objects.create_user("staf", password="x", unit_kerja=cls.tu)
+        cls.atasan = User.objects.create_user("bos", password="x", role=User.Role.ATASAN)
+
+    def setUp(self):
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, True)
+        self._ov = override_settings(MEDIA_ROOT=self.media)
+        self._ov.enable()
+        self.addCleanup(self._ov.disable)
+        self.client.force_login(self.staf)
+
+    def buat(self, **kw):
+        data = dict(
+            tanggal_penerimaan=datetime(2026, 3, 30, 18, 51, 43, tzinfo=WIB),
+            kategori=self.um, sub_kode="0102", kode_jenis="B", kode_unit="Aa", nomor_urut="042",
+            tanggal_surat=datetime(2026, 3, 30, 18, 47, 21, tzinfo=WIB),
+            sifat="biasa", isi_ringkas="Finalisasi Perumusan Rekomendasi DSDAN",
+            kepada="Direktur Kebijakan Lingkungan Hidup", tembusan="Direktur Jenderal SDA",
+            created_by=self.staf,
+        )
+        data.update(kw)
+        return SuratKeluar.objects.create(**data)
+
+    def isian(self, **kw):
+        data = {
+            "kategori": self.um.pk, "sub_kode": "0102", "kode_jenis": "b", "kode_unit": "Aa",
+            "nomor_urut": "42", "tanggal_surat": "2026-03-30T18:47:21",
+            "tanggal_penerimaan": "2026-03-30T18:51:43", "sifat": "biasa",
+            "isi_ringkas": "Finalisasi Perumusan Rekomendasi DSDAN",
+            "kepada": "Direktur Kebijakan Lingkungan Hidup", "tembusan": "", "keterangan": "",
+        }
+        data.update(kw)
+        return data
+
+    def test_nomor_dirangkai_per_bagian(self):
+        s = self.buat()
+        self.assertEqual(s.nomor_lengkap, "UM0102/B/Aa/2026/042")
+
+    def test_halaman_list_dan_judul_tengah(self):
+        self.buat()
+        r = self.client.get(reverse("surat_keluar_list"))
+        self.assertContains(r, "UM0102/B/Aa/2026/042")
+        self.assertContains(r, "text-center text-base font-bold uppercase")
+        self.assertContains(r, "Tanggal penerimaan surat")
+
+    def test_tambah_lewat_form(self):
+        r = self.client.post(reverse("surat_keluar_tambah"), self.isian(), **HX)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["HX-Refresh"], "true")
+        s = SuratKeluar.objects.get()
+        self.assertEqual(s.nomor_lengkap, "UM0102/B/Aa/2026/042")   # 42 -> 042, b -> B
+        self.assertEqual(s.created_by, self.staf)
+
+    def test_tambah_dengan_berkas_pdf(self):
+        f = SimpleUploadedFile("Surat Cuti.pdf", PDF, content_type="application/pdf")
+        self.client.post(reverse("surat_keluar_tambah"), {**self.isian(), "berkas": f}, **HX)
+        s = SuratKeluar.objects.get()
+        self.assertTrue(s.berkas.name.startswith("surat_keluar/"))
+        self.assertTrue(s.file_fisik_ada)
+        r = self.client.get(reverse("surat_keluar_berkas", args=[s.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/pdf")
+
+    def test_berkas_bukan_pdf_ditolak(self):
+        f = SimpleUploadedFile("x.pdf", b"bukan pdf", content_type="application/pdf")
+        r = self.client.post(reverse("surat_keluar_tambah"), {**self.isian(), "berkas": f}, **HX)
+        self.assertContains(r, "File harus berupa PDF yang valid.")
+        self.assertEqual(SuratKeluar.objects.count(), 0)
+
+    def test_nomor_kembar_ditolak_tapi_beda_tahun_boleh(self):
+        self.buat()
+        r = self.client.post(reverse("surat_keluar_tambah"), self.isian(), **HX)
+        self.assertContains(r, "sudah dipakai")
+        self.assertEqual(SuratKeluar.objects.count(), 1)
+        self.client.post(reverse("surat_keluar_tambah"),
+                         self.isian(tanggal_surat="2027-01-05T09:00:00"), **HX)
+        self.assertEqual(SuratKeluar.objects.count(), 2)
+
+    def test_ubah_tidak_dianggap_kembar_dengan_dirinya_sendiri(self):
+        s = self.buat()
+        r = self.client.post(reverse("surat_keluar_ubah", args=[s.pk]),
+                             self.isian(kepada="Kepala Biro Hukum"), **HX)
+        self.assertEqual(r.status_code, 200)
+        s.refresh_from_db()
+        self.assertEqual(s.kepada, "Kepala Biro Hukum")
+
+    def test_ganti_berkas_menghapus_berkas_lama(self):
+        self.client.post(reverse("surat_keluar_tambah"),
+                         {**self.isian(), "berkas": SimpleUploadedFile("a.pdf", PDF)}, **HX)
+        s = SuratKeluar.objects.get()
+        lama = s.berkas.path
+        self.client.post(reverse("surat_keluar_ubah", args=[s.pk]),
+                         {**self.isian(), "berkas": SimpleUploadedFile("b.pdf", PDF)}, **HX)
+        s.refresh_from_db()
+        self.assertNotEqual(s.berkas.path, lama)
+        self.assertFalse(os.path.exists(lama))
+        self.assertTrue(os.path.exists(s.berkas.path))
+
+    def test_hapus_ikut_menghapus_berkas(self):
+        self.client.post(reverse("surat_keluar_tambah"),
+                         {**self.isian(), "berkas": SimpleUploadedFile("a.pdf", PDF)}, **HX)
+        s = SuratKeluar.objects.get()
+        path = s.berkas.path
+        self.client.post(reverse("surat_keluar_hapus", args=[s.pk]))
+        self.assertEqual(SuratKeluar.objects.count(), 0)
+        self.assertFalse(os.path.exists(path))
+
+    def test_filter_cari_bulan_sifat_kategori(self):
+        self.buat()
+        self.buat(kategori=self.hk, sub_kode="0101", nomor_urut="016", sifat="rahasia",
+                  isi_ringkas="Penyampaian Rancangan Keputusan Menteri",
+                  tanggal_surat=datetime(2026, 9, 3, 10, 29, 19, tzinfo=WIB))
+        url = reverse("surat_keluar_list")
+        def nomor(**p):
+            r = self.client.get(url, p, **HX)
+            return [s.nomor_lengkap for s in r.context["daftar"]]
+        self.assertEqual(len(nomor()), 2)
+        self.assertEqual(nomor(q="Rancangan"), ["HK0101/B/Aa/2026/016"])
+        self.assertEqual(nomor(bulan="2026-03"), ["UM0102/B/Aa/2026/042"])
+        self.assertEqual(nomor(sifat="rahasia"), ["HK0101/B/Aa/2026/016"])
+        self.assertEqual(nomor(kat="UM"), ["UM0102/B/Aa/2026/042"])
+
+    def test_export_excel_judul_tengah_dan_kolom_terpisah(self):
+        self.buat()
+        r = self.client.get(reverse("surat_keluar_export"), {"dari": "2026-03", "sampai": "2026-03"})
+        self.assertEqual(r.status_code, 200)
+        ws = load_workbook(BytesIO(r.content)).active
+        self.assertEqual(ws["A1"].value, "SURAT KELUAR")
+        self.assertEqual(ws["A1"].alignment.horizontal, "center")
+        self.assertIn("A1:I1", [str(m) for m in ws.merged_cells.ranges])
+        self.assertEqual([c.value for c in ws[4]][:4],
+                         ["NO.", "TANGGAL PENERIMAAN SURAT", "NOMOR SURAT", "TANGGAL SURAT"])
+        self.assertEqual(ws["C5"].value, "UM0102/B/Aa/2026/042")
+        self.assertEqual(ws["B5"].value, datetime(2026, 3, 30, 18, 51, 43))
+        self.assertEqual(ws["D5"].value, datetime(2026, 3, 30, 18, 47, 21))
+
+    def test_export_pdf_dan_periode_kosong(self):
+        self.buat()
+        r = self.client.get(reverse("surat_keluar_export"),
+                            {"dari": "2026-03", "sampai": "2026-03", "tipe": "pdf"})
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        self.assertTrue(r.content.startswith(b"%PDF"))
+        r = self.client.get(reverse("surat_keluar_export"), {"dari": "2025-01", "sampai": "2025-01"})
+        self.assertEqual(r.status_code, 302)
+
+    def test_export_gabung_satu_tab(self):
+        self.buat()
+        self.buat(nomor_urut="043", tanggal_surat=datetime(2026, 5, 2, 8, 0, 0, tzinfo=WIB))
+        r = self.client.get(reverse("surat_keluar_export"),
+                            {"dari": "2026-01", "sampai": "2026-12", "mode": "gabung"})
+        wb = load_workbook(BytesIO(r.content))
+        self.assertEqual(wb.sheetnames, ["Surat Keluar"])
+        self.assertEqual(wb.active.max_row, 6)
+
+    def test_atasan_tidak_boleh_akses(self):
+        s = self.buat()
+        self.client.force_login(self.atasan)
+        for nama, args in [("surat_keluar_list", []), ("surat_keluar_tambah", []),
+                           ("surat_keluar_export", []), ("surat_keluar_berkas", [s.pk])]:
+            self.assertEqual(self.client.get(reverse(nama, args=args), **HX).status_code, 403, nama)
+        self.assertEqual(self.client.post(reverse("surat_keluar_hapus", args=[s.pk])).status_code, 403)
+
+    def test_tambah_masuk_log_aktivitas(self):
+        self.client.post(reverse("surat_keluar_tambah"), self.isian(), **HX)
+        log = AuditLog.objects.get(aksi="tambah")
+        self.assertEqual(log.objek, "SuratKeluar")

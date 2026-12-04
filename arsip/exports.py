@@ -540,3 +540,91 @@ def buat_pdf_rekap(tahun, periode, bagian, klasifikasi, jenis, sifat):
 
     doc.build(cerita)
     return buf.getvalue()
+
+# ---------------------------------------------------------------------------
+# Surat keluar Kasekwan
+# lembar = list dict {"nama": nama tab, "bulan": str, "tahun": str, "daftar": [SuratKeluar]}
+# ---------------------------------------------------------------------------
+HEADER_SURAT_KELUAR = ["NO.", "TANGGAL PENERIMAAN SURAT", "NOMOR SURAT", "TANGGAL SURAT",
+                       "SIFAT SURAT", "ISI RINGKAS", "KEPADA", "TEMBUSAN", "KET"]
+LEBAR_SURAT_KELUAR = [6, 22, 26, 22, 12, 48, 48, 40, 18]
+FORMAT_WAKTU = "yyyy-mm-dd hh:mm:ss"
+
+
+def _waktu_lokal(dt):
+    """Datetime aware -> naive di zona waktu lokal (openpyxl tidak menerima datetime ber-zona)."""
+    from django.utils import timezone
+    return timezone.localtime(dt).replace(tzinfo=None)
+
+
+def _teks_waktu(dt):
+    return _waktu_lokal(dt).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def buat_excel_surat_keluar(lembar):
+    wb = Workbook()
+    wb.remove(wb.active)
+    n = len(HEADER_SURAT_KELUAR)
+    for item in lembar:
+        ws = wb.create_sheet(item["nama"][:31])
+        for i, w in enumerate(LEBAR_SURAT_KELUAR, start=1):
+            ws.column_dimensions[get_column_letter(i)].width = w
+
+        # Judul di tengah atas, bukan di kiri
+        ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=n)
+        ws["A1"] = "SURAT KELUAR"
+        ws["A1"].font = Font(bold=True, size=14)
+        ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
+        ws.merge_cells(start_row=2, end_row=2, start_column=1, end_column=n)
+        ws["A2"] = f"{item['bulan']} {item['tahun']}"
+        ws["A2"].alignment = Alignment(horizontal="center")
+        ws.row_dimensions[1].height = 24
+
+        for k, teks in enumerate(HEADER_SURAT_KELUAR, start=1):
+            c = ws.cell(4, k, teks)
+            c.font = Font(bold=True)
+            c.alignment = TENGAH
+            c.border = KOTAK
+        ws.row_dimensions[4].height = 36
+
+        r = 5
+        for no, a in enumerate(item["daftar"], start=1):
+            nilai = [no, _waktu_lokal(a.tanggal_penerimaan), a.nomor_lengkap, _waktu_lokal(a.tanggal_surat),
+                     a.get_sifat_display(), a.isi_ringkas, a.kepada, a.tembusan, a.keterangan]
+            for k, v in enumerate(nilai, start=1):
+                c = ws.cell(r, k, v)
+                c.border = KOTAK
+                c.alignment = KIRI if k >= 6 else TENGAH
+                if k in (2, 4):
+                    c.number_format = FORMAT_WAKTU
+            terpanjang = max(len(a.isi_ringkas) / 44, len(a.kepada) / 44, len(a.tembusan) / 36)
+            ws.row_dimensions[r].height = max(30, 15 * math.ceil(terpanjang))
+            r += 1
+
+        ws.freeze_panes = "A5"
+        ws.page_setup.orientation = "landscape"
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
+        ws.print_title_rows = "4:4"
+        ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _cerita_surat_keluar(item):
+    lebar = _skala([5, 14, 24, 14, 9, 31, 33, 27, 12])
+    rows = [[_p(h, G_HEAD) for h in HEADER_SURAT_KELUAR]]
+    for no, a in enumerate(item["daftar"], start=1):
+        rows.append([_p(no, G_TENGAH), _p(_teks_waktu(a.tanggal_penerimaan), G_TENGAH),
+                     _p(a.nomor_lengkap, G_TENGAH), _p(_teks_waktu(a.tanggal_surat), G_TENGAH),
+                     _p(a.get_sifat_display(), G_TENGAH), _p(a.isi_ringkas), _p(a.kepada),
+                     _p(a.tembusan), _p(a.keterangan)])
+    return [_p("SURAT KELUAR", G_JUDUL), Spacer(1, 2),
+            _p(f"{item['bulan']} {item['tahun']}", G_TENGAH), Spacer(1, 10),
+            _tabel_pdf(rows, lebar, [], 1)]
+
+
+def buat_pdf_surat_keluar(lembar):
+    return _bangun_pdf([_cerita_surat_keluar(item) for item in lembar], "Surat Keluar")

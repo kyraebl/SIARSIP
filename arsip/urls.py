@@ -17,4 +17,10 @@ urlpatterns = [
     path("arsip-inaktif/<int:pk>/hapus/", views.arsip_inaktif_hapus, name="arsip_inaktif_hapus"),
     path("arsip-inaktif/import/", views.arsip_inaktif_import, name="arsip_inaktif_import"),
     path("arsip-inaktif/export/", views.arsip_inaktif_export, name="arsip_inaktif_export"),
+    path("surat-keluar/", views.surat_keluar_list, name="surat_keluar_list"),
+    path("surat-keluar/tambah/", views.surat_keluar_form, name="surat_keluar_tambah"),
+    path("surat-keluar/<int:pk>/ubah/", views.surat_keluar_form, name="surat_keluar_ubah"),
+    path("surat-keluar/<int:pk>/hapus/", views.surat_keluar_hapus, name="surat_keluar_hapus"),
+    path("surat-keluar/<int:pk>/berkas/", views.surat_keluar_berkas, name="surat_keluar_berkas"),
+    path("surat-keluar/export/", views.surat_keluar_export, name="surat_keluar_export"),
 ]

@@ -253,6 +253,26 @@
       }
     };
   }
+
+  function suratForm() {
+    const kategori = JSON.parse(document.getElementById('sk-kategori-map').textContent);
+    return {
+      nomor: '',
+      opener: document.activeElement,
+      close() { document.getElementById('modal-root').innerHTML = ''; this.opener?.focus(); },
+      update() {
+        const d = new FormData(this.$refs.form);
+        const kat = kategori[d.get('kategori')] || '…';
+        const sub = (d.get('sub_kode') || '').trim() || '…';
+        const jenis = {biasa: 'B', terbatas: 'T', rahasia: 'R'}[d.get('sifat')] || '…';
+        const unit = (d.get('kode_unit') || '').trim() || '…';
+        const tgl = d.get('tanggal_surat') || '';
+        const tahun = /^\d{4}/.test(tgl) ? tgl.slice(0, 4) : '…';
+        const urut = (d.get('nomor_urut') || '').trim();
+        this.nomor = `${kat}${sub}/${jenis}/${unit}/${tahun}/${urut ? urut.padStart(3, '0') : '…'}`;
+      }
+    };
+  }
   </script>
 </head>
 <body class="bg-slate-50 font-sans text-slate-700 antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
@@ -288,6 +308,11 @@
       <svg class="h-[18px] w-[18px]" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
       Daftar Arsip Inaktif
     </a>
+    <a href="{% url 'surat_keluar_list' %}"{% if u == 'surat_keluar_list' %} aria-current="page"{% endif %}
+       class="flex h-10 items-center gap-3 rounded-lg px-3 text-sm {% if u == 'surat_keluar_list' %}bg-slate-100 font-semibold text-blue-900{% else %}font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}">
+      <svg class="h-[18px] w-[18px]" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/></svg>
+      Surat Keluar Kasekwan
+    </a>
     {% endif %}
     {% if request.user.is_staff %}
     <a href="{% url 'admin:index' %}"
@@ -320,6 +345,7 @@
     <a href="{% url 'arsip_list' %}"{% if u == 'arsip_list' or u == 'arsip_ubah' %} aria-current="page"{% endif %} class="whitespace-nowrap border-b-2 py-2.5 {% if u == 'arsip_list' or u == 'arsip_ubah' %}border-blue-700 text-blue-900{% else %}border-transparent text-slate-600{% endif %}">Arsip</a>
     <button type="button" hx-get="{% url 'arsip_tambah' %}" hx-target="#modal-root" class="whitespace-nowrap border-b-2 border-transparent py-2.5 text-slate-600">Tambah</button>
     <a href="{% url 'arsip_inaktif_list' %}"{% if u == 'arsip_inaktif_list' %} aria-current="page"{% endif %} class="whitespace-nowrap border-b-2 py-2.5 {% if u == 'arsip_inaktif_list' %}border-blue-700 text-blue-900{% else %}border-transparent text-slate-600{% endif %}">Inaktif</a>
+    <a href="{% url 'surat_keluar_list' %}"{% if u == 'surat_keluar_list' %} aria-current="page"{% endif %} class="whitespace-nowrap border-b-2 py-2.5 {% if u == 'surat_keluar_list' %}border-blue-700 text-blue-900{% else %}border-transparent text-slate-600{% endif %}">Surat Keluar</a>
     {% if request.user.is_staff %}
     <a href="{% url 'admin:index' %}" class="whitespace-nowrap border-b-2 border-transparent py-2.5 text-slate-600">Kelola</a>
     {% endif %}

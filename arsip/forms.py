@@ -2,7 +2,7 @@ from django import forms
 from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
 
-from .models import Arsip, ArsipInaktif
+from .models import Arsip, ArsipInaktif, SuratKeluar
 
 INPUT = ("w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm "
          "text-slate-800 placeholder-slate-400 focus:border-blue-500 "
@@ -98,6 +98,92 @@ class ArsipInaktifForm(forms.ModelForm):
     def clean_kode(self):
         return self.cleaned_data["kode"].strip().upper()
     
+
+class SuratKeluarForm(forms.ModelForm):
+    """Form surat keluar Kasekwan. Nomor surat diisi per bagian, bukan satu kolom panjang."""
+
+    FORMAT_TGL = "%Y-%m-%dT%H:%M:%S"
+
+    class Meta:
+        model = SuratKeluar
+        fields = ["kategori", "sub_kode", "sifat", "kode_unit", "nomor_urut",
+                  "tanggal_surat", "tanggal_penerimaan", "sifat", "isi_ringkas",
+                  "kepada", "tembusan", "keterangan", "berkas"]
+        labels = {
+            "kategori": "Kategori Utama",
+            "sub_kode": "Sub-kode",
+            "kode_unit": "Kode Unit",
+            "nomor_urut": "Nomor Urut",
+            "tanggal_surat": "Tanggal Surat",
+            "tanggal_penerimaan": "Tanggal Penerimaan Surat",
+            "sifat": "Sifat Surat",
+            "isi_ringkas": "Isi Ringkas",
+            "kepada": "Kepada",
+            "tembusan": "Tembusan",
+            "keterangan": "Ket",
+            "berkas": "Berkas (PDF)",
+        }
+        widgets = {
+            "sub_kode": forms.TextInput(attrs={"inputmode": "numeric", "maxlength": 6, "placeholder": "0102"}),
+            "kode_unit": forms.TextInput(attrs={"maxlength": 10, "placeholder": "Aa"}),
+            "nomor_urut": forms.TextInput(attrs={"inputmode": "numeric", "maxlength": 6, "placeholder": "042"}),
+            "isi_ringkas": forms.Textarea(attrs={"rows": 3, "placeholder": "Finalisasi Perumusan Rekomendasi ..."}),
+            "kepada": forms.Textarea(attrs={"rows": 2}),
+            "tembusan": forms.Textarea(attrs={"rows": 2}),
+            "keterangan": forms.Textarea(attrs={"rows": 2}),
+            "berkas": forms.FileInput(attrs={"accept": "application/pdf", "class": FILE_INPUT}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nama in ("tanggal_surat", "tanggal_penerimaan"):
+            self.fields[nama].widget = forms.DateTimeInput(
+                attrs={"type": "datetime-local", "step": 1}, format=self.FORMAT_TGL)
+            self.fields[nama].input_formats = [self.FORMAT_TGL, "%Y-%m-%dT%H:%M"]
+        for nama, f in self.fields.items():
+            if nama != "berkas":
+                extra = f.widget.attrs.get("class", "")
+                f.widget.attrs["class"] = f"{INPUT} {extra}".strip()
+        self.fields["kategori"].empty_label = "Pilih kategori"
+        if not self.instance.pk and not self.is_bound:
+            from django.utils import timezone
+            sekarang = timezone.localtime().replace(microsecond=0)
+            self.initial.setdefault("tanggal_surat", sekarang)
+            self.initial.setdefault("tanggal_penerimaan", sekarang)
+
+    def clean_kode_unit(self):
+        return self.cleaned_data["kode_unit"].strip()
+
+    def clean_nomor_urut(self):
+        # 42 -> 042, supaya seragam dengan penulisan di register
+        return self.cleaned_data["nomor_urut"].strip().zfill(3)
+
+    def clean_berkas(self):
+        f = self.cleaned_data.get("berkas")
+        if isinstance(f, UploadedFile):
+            if f.size > settings.MAX_UPLOAD_MB * 1024 * 1024:
+                raise forms.ValidationError(f"Ukuran file maksimal {settings.MAX_UPLOAD_MB} MB.")
+            kepala = f.read(5)
+            f.seek(0)
+            if kepala != b"%PDF-":
+                raise forms.ValidationError("File harus berupa PDF yang valid.")
+        return f
+
+    def clean(self):
+        data = super().clean()
+        kunci = ("kategori", "sub_kode", "sifat", "kode_unit", "nomor_urut", "tanggal_surat")
+        if all(data.get(k) for k in kunci):
+            from django.utils import timezone
+            tahun = timezone.localtime(data["tanggal_surat"]).year
+            kembar = SuratKeluar.objects.filter(
+                kategori=data["kategori"], sub_kode=data["sub_kode"], kode_jenis=SuratKeluar.KODE_SIFAT[data["sifat"]],
+                kode_unit=data["kode_unit"], nomor_urut=data["nomor_urut"], tanggal_surat__year=tahun,
+            ).exclude(pk=self.instance.pk)
+            if kembar.exists():
+                self.add_error("nomor_urut", "Nomor surat ini sudah dipakai di tahun yang sama.")
+        return data
+
+
 class ImportExcelForm(forms.Form):
     file = forms.FileField(
         label="File Excel (.xlsx)",

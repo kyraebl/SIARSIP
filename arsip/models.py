@@ -38,6 +38,13 @@ def path_berkas(instance, filename):
     dasar = re.sub(r"[^\w\s().\-]", "", dasar).strip()[:45] or "berkas"
     return f"berkas/{instance.unit_kerja_id}/{dasar}{ext}"
 
+def path_surat_keluar(instance, filename):
+    """Berkas surat keluar: surat_keluar/<kode acak>-<nama asli>.pdf (kode acak mencegah nama bentrok)."""
+    dasar, ext = os.path.splitext(os.path.basename(filename))
+    dasar = re.sub(r"[^\w\s().\-]", "", dasar).strip()[:45] or "surat"
+    return f"surat_keluar/{uuid.uuid4().hex[:8]}-{dasar}{ext.lower()}"
+
+
 class ArsipQuerySet(models.QuerySet):
     def untuk(self, user):
         """Filter wewenang: admin lihat semua, staf hanya unitnya sendiri."""
@@ -181,6 +188,101 @@ class ArsipInaktif(models.Model):
 
     def __str__(self):
         return f"{self.kode} {self.uraian[:60]}"
+
+
+class SuratKeluarQuerySet(models.QuerySet):
+    def periode(self, bulan_awal, bulan_akhir=None):
+        """Filter berdasarkan tanggal surat. bulan_awal/bulan_akhir berupa date tanggal 1."""
+        from dateutil.relativedelta import relativedelta
+        akhir = bulan_akhir or bulan_awal
+        batas = akhir + relativedelta(months=1)
+        return self.filter(tanggal_surat__date__gte=bulan_awal, tanggal_surat__date__lt=batas)
+
+
+class SuratKeluar(models.Model):
+    """Register surat keluar Kasekwan. Nomor surat disimpan per bagian, lalu dirangkai
+    menjadi KATEGORI+SUBKODE/KODE JENIS/KODE UNIT/TAHUN/NOMOR URUT (contoh: UM0102/B/Aa/2026/042)."""
+
+    class Sifat(models.TextChoices):
+        BIASA = "biasa", "Biasa"
+        TERBATAS = "terbatas", "Terbatas"
+        RAHASIA = "rahasia", "Rahasia"
+
+    # Kode jenis di nomor surat mengikuti sifat surat: Biasa = B, Terbatas = T, Rahasia = R
+    KODE_SIFAT = {"biasa": "B", "terbatas": "T", "rahasia": "R"}
+
+    tanggal_penerimaan = models.DateTimeField("Tanggal penerimaan surat")
+    kategori = models.ForeignKey(Kategori, on_delete=models.PROTECT, related_name="surat_keluar")
+    sub_kode = models.CharField(
+        max_length=6,
+        validators=[RegexValidator(r"^\d+$", "Sub-kode hanya boleh angka.")],
+    )
+    kode_jenis = models.CharField(max_length=3, default="B")
+    kode_unit = models.CharField(max_length=10, default="Aa")
+    nomor_urut = models.CharField(
+        max_length=6,
+        validators=[RegexValidator(r"^\d+$", "Nomor urut hanya boleh angka.")],
+    )
+    tanggal_surat = models.DateTimeField("Tanggal surat")
+    sifat = models.CharField("Sifat surat", max_length=10, choices=Sifat.choices, default=Sifat.BIASA)
+    isi_ringkas = models.TextField("Isi ringkas")
+    kepada = models.TextField()
+    tembusan = models.TextField(blank=True)
+    keterangan = models.TextField("Ket", blank=True)
+    berkas = models.FileField(upload_to=path_surat_keluar, null=True, blank=True)
+    created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = SuratKeluarQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "Surat keluar Kasekwan"
+        verbose_name_plural = "Surat keluar Kasekwan"
+        ordering = ["tanggal_surat", "id"]
+        indexes = [models.Index(fields=["tanggal_surat"])]
+
+    @property
+    def tahun(self):
+        from django.utils import timezone
+        return timezone.localtime(self.tanggal_surat).year
+
+    @property
+    def kode_klasifikasi(self):
+        return f"{self.kategori.kode}{self.sub_kode}"
+
+    @property
+    def nomor_lengkap(self):
+        return "/".join([self.kode_klasifikasi, self.kode_jenis, self.kode_unit,
+                         str(self.tahun), self.nomor_urut])
+
+    def _berkas_ada(self):
+        if not self.berkas:
+            return False
+        if getattr(settings, "USE_R2", False):
+            return True
+        return os.path.exists(os.path.join(settings.MEDIA_ROOT, self.berkas.name))
+
+    @property
+    def file_fisik_ada(self):
+        return self._berkas_ada()
+
+    @property
+    def warna_baris(self):
+        return "" if self._berkas_ada() else "bg-sky-50"
+
+    def save(self, *args, **kwargs):
+        self.kode_jenis = self.KODE_SIFAT.get(self.sifat, "B")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        berkas = self.berkas
+        super().delete(*args, **kwargs)
+        if berkas:
+            berkas.delete(save=False)
+
+    def __str__(self):
+        return f"{self.nomor_lengkap} - {self.isi_ringkas[:60]}"
 
 
 class AuditLog(models.Model):
