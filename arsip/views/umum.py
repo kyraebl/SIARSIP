@@ -20,6 +20,16 @@ def bukan_atasan(view):
     return _w
 
 
+def akses_surat_kasekwan(view):
+    """Surat Masuk/Keluar Kasekwan hanya untuk Admin dan unit yang dicentang aksesnya (lihat Unit Kerja)."""
+    @wraps(view)
+    def _w(request, *a, **kw):
+        if not request.user.bisa_surat_kasekwan:
+            raise PermissionDenied
+        return view(request, *a, **kw)
+    return _w
+
+
 def _unit_tujuan(request, user):
     """Unit tujuan data baru. Staf: unitnya sendiri. Admin tanpa unit: dipilih lewat parameter unit."""
     if user.unit_kerja:

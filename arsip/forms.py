@@ -2,7 +2,7 @@ from django import forms
 from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
 
-from .models import Arsip, ArsipInaktif, SuratKeluar
+from .models import Arsip, ArsipInaktif, SuratKeluar, SuratMasuk
 
 INPUT = ("w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm "
          "text-slate-800 placeholder-slate-400 focus:border-blue-500 "
@@ -182,6 +182,80 @@ class SuratKeluarForm(forms.ModelForm):
             if kembar.exists():
                 self.add_error("nomor_urut", "Nomor surat ini sudah dipakai di tahun yang sama.")
         return data
+
+
+class SuratMasukForm(forms.ModelForm):
+    """Form surat masuk Kasekwan. Nomor dari pengirim diisi per bagian: kategori+sub-kode, kode asal, nomor urut."""
+
+    FORMAT_TGL = "%Y-%m-%dT%H:%M:%S"
+
+    class Meta:
+        model = SuratMasuk
+        fields = ["kategori", "sub_kode", "kode_asal", "nomor_urut", "tanggal_surat",
+                  "tanggal_penerimaan", "sifat", "isi_ringkas", "dari", "kepada",
+                  "tembusan", "keterangan", "berkas"]
+        labels = {
+            "kategori": "Kategori Utama",
+            "sub_kode": "Sub-kode",
+            "kode_asal": "Kode Asal",
+            "nomor_urut": "Nomor Urut",
+            "tanggal_surat": "Tanggal Surat",
+            "tanggal_penerimaan": "Tanggal Penerimaan Surat",
+            "sifat": "Sifat Surat",
+            "isi_ringkas": "Isi Ringkas",
+            "dari": "Dari",
+            "kepada": "Kepada",
+            "tembusan": "Tembusan",
+            "keterangan": "Ket",
+            "berkas": "Berkas (PDF)",
+        }
+        widgets = {
+            "sub_kode": forms.TextInput(attrs={"inputmode": "numeric", "maxlength": 6, "placeholder": "0106"}),
+            "kode_asal": forms.TextInput(attrs={"maxlength": 20, "placeholder": "DK", "autocapitalize": "off"}),
+            "nomor_urut": forms.TextInput(attrs={"inputmode": "numeric", "maxlength": 10, "placeholder": "1015"}),
+            "isi_ringkas": forms.Textarea(attrs={"rows": 3, "placeholder": "Pelaksanaan Proses Kurasi ..."}),
+            "dari": forms.Textarea(attrs={"rows": 2, "placeholder": "Direktorat Jenderal Bina Konstruksi"}),
+            "kepada": forms.Textarea(attrs={"rows": 2}),
+            "tembusan": forms.Textarea(attrs={"rows": 2}),
+            "keterangan": forms.Textarea(attrs={"rows": 2}),
+            "berkas": forms.FileInput(attrs={"accept": "application/pdf", "class": FILE_INPUT}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nama in ("tanggal_surat", "tanggal_penerimaan"):
+            self.fields[nama].widget = forms.DateTimeInput(
+                attrs={"type": "datetime-local", "step": 1}, format=self.FORMAT_TGL)
+            self.fields[nama].input_formats = [self.FORMAT_TGL, "%Y-%m-%dT%H:%M"]
+        for nama, f in self.fields.items():
+            if nama != "berkas":
+                extra = f.widget.attrs.get("class", "")
+                f.widget.attrs["class"] = f"{INPUT} {extra}".strip()
+        self.fields["kategori"].empty_label = "Pilih kategori"
+        if not self.instance.pk and not self.is_bound:
+            from django.utils import timezone
+            sekarang = timezone.localtime().replace(microsecond=0)
+            self.initial.setdefault("tanggal_surat", sekarang)
+            self.initial.setdefault("tanggal_penerimaan", sekarang)
+
+    def clean_kode_asal(self):
+        # Dibiarkan seperti yang diketik (DK, Az, Bbws9), hanya dibuang spasi di tepi
+        return self.cleaned_data["kode_asal"].strip()
+
+    def clean_nomor_urut(self):
+        # Nomor dari pengirim ditulis apa adanya (tidak diberi nol di depan)
+        return self.cleaned_data["nomor_urut"].strip()
+
+    def clean_berkas(self):
+        f = self.cleaned_data.get("berkas")
+        if isinstance(f, UploadedFile):
+            if f.size > settings.MAX_UPLOAD_MB * 1024 * 1024:
+                raise forms.ValidationError(f"Ukuran file maksimal {settings.MAX_UPLOAD_MB} MB.")
+            kepala = f.read(5)
+            f.seek(0)
+            if kepala != b"%PDF-":
+                raise forms.ValidationError("File harus berupa PDF yang valid.")
+        return f
 
 
 class ImportExcelForm(forms.Form):

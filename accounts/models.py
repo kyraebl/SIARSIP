@@ -17,6 +17,11 @@ class UnitKerja(models.Model):
         help_text="Centang untuk unit yang uraiannya tidak berformat surat (contoh: SPM NO. 01 Pembayaran ...). "
                   "Unit ini tidak memakai Pejabat Penandatanganan dan Nomor Surat.",
     )
+    akses_surat_kasekwan = models.BooleanField(
+        "Boleh akses Surat Kasekwan", default=False,
+        help_text="Centang agar staf unit ini bisa membuka menu Surat Masuk dan Surat Keluar Kasekwan. "
+                  "Admin selalu bisa.",
+    )
 
 
 class User(AbstractUser):
@@ -38,3 +43,12 @@ class User(AbstractUser):
     @property
     def is_admin_role(self):
         return self.role == self.Role.ADMIN or self.is_superuser
+
+    @property
+    def bisa_surat_kasekwan(self):
+        """Boleh membuka Surat Masuk/Keluar Kasekwan: Admin, atau staf dari unit yang dicentang aksesnya."""
+        if self.is_atasan:
+            return False
+        if self.is_admin_role:
+            return True
+        return bool(self.unit_kerja_id and self.unit_kerja.akses_surat_kasekwan)

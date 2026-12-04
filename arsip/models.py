@@ -44,6 +44,12 @@ def path_surat_keluar(instance, filename):
     dasar = re.sub(r"[^\w\s().\-]", "", dasar).strip()[:45] or "surat"
     return f"surat_keluar/{uuid.uuid4().hex[:8]}-{dasar}{ext.lower()}"
 
+def path_surat_masuk(instance, filename):
+    """Berkas surat masuk: surat_masuk/<kode acak>-<nama asli>.pdf (kode acak mencegah nama bentrok)."""
+    dasar, ext = os.path.splitext(os.path.basename(filename))
+    dasar = re.sub(r"[^\w\s().\-]", "", dasar).strip()[:45] or "surat"
+    return f"surat_masuk/{uuid.uuid4().hex[:8]}-{dasar}{ext.lower()}"
+
 
 class ArsipQuerySet(models.QuerySet):
     def untuk(self, user):
@@ -94,6 +100,7 @@ class Arsip(models.Model):
     objects = ArsipQuerySet.as_manager()
 
     class Meta:
+        db_table = "arsip_aktif"
         verbose_name_plural = "Daftar Arsip Aktif"
         ordering = ["kategori__kode", "sub_kode", "tanggal"]
         indexes = [models.Index(fields=["unit_kerja", "tanggal"])]
@@ -182,6 +189,7 @@ class ArsipInaktif(models.Model):
     objects = ArsipQuerySet.as_manager()
 
     class Meta:
+        db_table = "arsip_inaktif"
         verbose_name_plural = "Daftar Arsip Inaktif"
         ordering = ["kode", "no_urut", "id"]
         indexes = [models.Index(fields=["unit_kerja", "tahun"])]
@@ -274,6 +282,97 @@ class SuratKeluar(models.Model):
     def save(self, *args, **kwargs):
         self.kode_jenis = self.KODE_SIFAT.get(self.sifat, "B")
         super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        berkas = self.berkas
+        super().delete(*args, **kwargs)
+        if berkas:
+            berkas.delete(save=False)
+
+    def __str__(self):
+        return f"{self.nomor_lengkap} - {self.isi_ringkas[:60]}"
+
+
+class SuratMasukQuerySet(models.QuerySet):
+    def periode(self, bulan_awal, bulan_akhir=None):
+        """Filter berdasarkan tanggal surat. bulan_awal/bulan_akhir berupa date tanggal 1."""
+        from dateutil.relativedelta import relativedelta
+        akhir = bulan_akhir or bulan_awal
+        batas = akhir + relativedelta(months=1)
+        return self.filter(tanggal_surat__date__gte=bulan_awal, tanggal_surat__date__lt=batas)
+
+
+class SuratMasuk(models.Model):
+    """Register surat masuk Kasekwan. Nomor surat dari pengirim disimpan per bagian, lalu dirangkai
+    menjadi KATEGORI+SUBKODE-KODE ASAL/NOMOR URUT (contoh: PA0106-DK/1015)."""
+
+    class Sifat(models.TextChoices):
+        BIASA = "biasa", "Biasa"
+        TERBATAS = "terbatas", "Terbatas"
+        RAHASIA = "rahasia", "Rahasia"
+
+    tanggal_penerimaan = models.DateTimeField("Tanggal penerimaan surat")
+    kategori = models.ForeignKey(Kategori, on_delete=models.PROTECT, related_name="surat_masuk")
+    sub_kode = models.CharField(
+        max_length=6,
+        validators=[RegexValidator(r"^\d+$", "Sub-kode hanya boleh angka.")],
+    )
+    kode_asal = models.CharField(
+        "Kode asal", max_length=20,
+        validators=[RegexValidator(r"^[A-Za-z0-9]+$", "Kode asal hanya boleh huruf dan angka, tanpa spasi.")],
+    )
+    nomor_urut = models.CharField(
+        max_length=10,
+        validators=[RegexValidator(r"^\d+$", "Nomor urut hanya boleh angka.")],
+    )
+    tanggal_surat = models.DateTimeField("Tanggal surat")
+    sifat = models.CharField("Sifat surat", max_length=10, choices=Sifat.choices, default=Sifat.BIASA)
+    isi_ringkas = models.TextField("Isi ringkas")
+    dari = models.TextField()
+    kepada = models.TextField(blank=True)
+    tembusan = models.TextField(blank=True)
+    keterangan = models.TextField("Ket", blank=True)
+    berkas = models.FileField(upload_to=path_surat_masuk, null=True, blank=True)
+    created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = SuratMasukQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "Surat masuk Kasekwan"
+        verbose_name_plural = "Surat masuk Kasekwan"
+        ordering = ["tanggal_surat", "id"]
+        indexes = [models.Index(fields=["tanggal_surat"])]
+
+    @property
+    def kode_klasifikasi(self):
+        return f"{self.kategori.kode}{self.sub_kode}"
+
+    @property
+    def nomor_lengkap(self):
+        return f"{self.kode_klasifikasi}-{self.kode_asal}/{self.nomor_urut}"
+
+    @property
+    def nomor_dan_tanggal(self):
+        from django.utils import timezone
+        tgl = timezone.localtime(self.tanggal_surat).strftime("%Y-%m-%d %H:%M:%S")
+        return f"{self.nomor_lengkap} - {tgl}"
+
+    def _berkas_ada(self):
+        if not self.berkas:
+            return False
+        if getattr(settings, "USE_R2", False):
+            return True
+        return os.path.exists(os.path.join(settings.MEDIA_ROOT, self.berkas.name))
+
+    @property
+    def file_fisik_ada(self):
+        return self._berkas_ada()
+
+    @property
+    def warna_baris(self):
+        return "" if self._berkas_ada() else "bg-sky-50"
 
     def delete(self, *args, **kwargs):
         berkas = self.berkas

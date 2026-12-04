@@ -13,7 +13,7 @@ from ..audit import catat
 from ..exports import BULAN, buat_excel_surat_keluar, buat_pdf_surat_keluar, label_periode
 from ..forms import SuratKeluarForm
 from ..models import SuratKeluar
-from .umum import _bulan_berikut, _kirim_file, _periode, bukan_atasan
+from .umum import _bulan_berikut, _kirim_file, _periode, akses_surat_kasekwan
 
 OBJEK = "SuratKeluar"
 
@@ -43,7 +43,7 @@ def _susun_lembar(qs, awal, akhir, mode):
 
 
 @login_required
-@bukan_atasan
+@akses_surat_kasekwan
 def surat_keluar_list(request):
     qs = _queryset()
     q = request.GET.get("q", "").strip()
@@ -78,7 +78,7 @@ def surat_keluar_list(request):
 
 
 @login_required
-@bukan_atasan
+@akses_surat_kasekwan
 def surat_keluar_form(request, pk=None):
     if not request.headers.get("HX-Request"):
         return redirect("surat_keluar_list")
@@ -107,7 +107,7 @@ def surat_keluar_form(request, pk=None):
 
 
 @login_required
-@bukan_atasan
+@akses_surat_kasekwan
 @require_POST
 def surat_keluar_hapus(request, pk):
     obj = get_object_or_404(SuratKeluar, pk=pk)
@@ -119,7 +119,7 @@ def surat_keluar_hapus(request, pk):
 
 
 @login_required
-@bukan_atasan
+@akses_surat_kasekwan
 def surat_keluar_berkas(request, pk):
     s = get_object_or_404(SuratKeluar, pk=pk)
     if not s.berkas:
@@ -142,7 +142,7 @@ def surat_keluar_berkas(request, pk):
 
 
 @login_required
-@bukan_atasan
+@akses_surat_kasekwan
 def surat_keluar_export(request):
     awal, akhir = _periode(request, None)
     mode = request.GET.get("mode", "per_bulan")

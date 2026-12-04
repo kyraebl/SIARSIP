@@ -23,4 +23,10 @@ urlpatterns = [
     path("surat-keluar/<int:pk>/hapus/", views.surat_keluar_hapus, name="surat_keluar_hapus"),
     path("surat-keluar/<int:pk>/berkas/", views.surat_keluar_berkas, name="surat_keluar_berkas"),
     path("surat-keluar/export/", views.surat_keluar_export, name="surat_keluar_export"),
+    path("surat-masuk/", views.surat_masuk_list, name="surat_masuk_list"),
+    path("surat-masuk/tambah/", views.surat_masuk_form, name="surat_masuk_tambah"),
+    path("surat-masuk/<int:pk>/ubah/", views.surat_masuk_form, name="surat_masuk_ubah"),
+    path("surat-masuk/<int:pk>/hapus/", views.surat_masuk_hapus, name="surat_masuk_hapus"),
+    path("surat-masuk/<int:pk>/berkas/", views.surat_masuk_berkas, name="surat_masuk_berkas"),
+    path("surat-masuk/export/", views.surat_masuk_export, name="surat_masuk_export"),
 ]

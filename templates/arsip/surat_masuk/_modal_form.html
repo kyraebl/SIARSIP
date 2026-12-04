@@ -1,0 +1,58 @@
+{{ kategori_map|json_script:"sm-kategori-map" }}
+
+<div x-data="suratMasukForm()" x-trap.noscroll="true" @keydown.escape.window="close()" @click.self="close()"
+     x-init="$nextTick(() => $refs.form.querySelector('input:not([type=hidden]), select, textarea')?.focus())"
+     role="dialog" aria-modal="true" aria-labelledby="modal-judul"
+     class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+  <form method="post" hx-post="{{ request.path }}" hx-target="#modal-root" hx-disabled-elt="#btn-simpan"
+        enctype="multipart/form-data" hx-encoding="multipart/form-data"
+        x-ref="form" @input="update()" @change="update()" x-init="$nextTick(() => update())"
+        class="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl bg-white shadow-xl">
+    {% csrf_token %}
+    <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+      <h2 id="modal-judul" class="text-lg font-semibold text-slate-900">{{ judul }}</h2>
+      <button type="button" @click="close()" aria-label="Tutup" class="-mr-2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700">
+        <svg class="h-5 w-5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto px-6 py-5">
+      {% for e in form.non_field_errors %}<p role="alert" class="mb-3 text-sm text-red-700">{{ e }}</p>{% endfor %}
+      <div class="grid gap-4 sm:grid-cols-6">
+        <div class="sm:col-span-3">{% include "arsip/shared/_field.html" with f=form.kategori %}</div>
+        <div class="sm:col-span-3">{% include "arsip/shared/_field.html" with f=form.sub_kode %}</div>
+        <div class="sm:col-span-3">{% include "arsip/shared/_field.html" with f=form.kode_asal %}</div>
+        <div class="sm:col-span-3">{% include "arsip/shared/_field.html" with f=form.nomor_urut %}</div>
+        <div class="sm:col-span-3">{% include "arsip/shared/_field.html" with f=form.tanggal_surat %}</div>
+        <div class="sm:col-span-3">{% include "arsip/shared/_field.html" with f=form.tanggal_penerimaan %}</div>
+        <div class="sm:col-span-6">{% include "arsip/shared/_field.html" with f=form.sifat %}</div>
+        <div class="sm:col-span-6">{% include "arsip/shared/_field.html" with f=form.isi_ringkas %}</div>
+        <div class="sm:col-span-6">{% include "arsip/shared/_field.html" with f=form.dari %}</div>
+        <div class="sm:col-span-6">{% include "arsip/shared/_field.html" with f=form.kepada %}</div>
+        <div class="sm:col-span-6">{% include "arsip/shared/_field.html" with f=form.tembusan %}</div>
+        <div class="sm:col-span-6">{% include "arsip/shared/_field.html" with f=form.keterangan %}</div>
+        <div class="sm:col-span-6">
+          {% include "arsip/shared/_field.html" with f=form.berkas %}
+          {% if form.instance.pk and form.instance.berkas %}
+          <p class="mt-1 text-xs text-slate-600">Surat ini sudah punya berkas.
+            <a href="{% url 'surat_masuk_berkas' form.instance.pk %}" target="_blank" rel="noopener" class="font-medium text-blue-700 hover:underline">Lihat</a>.
+            Pilih file baru hanya jika ingin menggantinya.</p>
+          {% else %}
+          <p class="mt-1 text-xs text-slate-600">Opsional, format PDF maksimal {{ max_mb }} MB.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="border-t border-blue-100 bg-blue-50 px-6 py-3">
+      <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Live preview nomor surat</p>
+      <p class="mt-1 text-sm font-semibold leading-relaxed text-slate-800" aria-live="off" x-text="nomor"></p>
+      <p class="mt-1 text-xs text-slate-600">Kode asal boleh huruf dan angka (contoh: DK, Az, Bbws9). Nomor urut ditulis apa adanya sesuai surat.</p>
+    </div>
+
+    <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+      <button type="button" @click="close()" class="btn border border-slate-300 bg-white font-medium text-slate-700 hover:bg-slate-50">Batal</button>
+      <button id="btn-simpan" type="submit" class="btn btn-primary disabled:opacity-60">Simpan</button>
+    </div>
+  </form>
+</div>
