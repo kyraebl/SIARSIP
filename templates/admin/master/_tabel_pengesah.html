@@ -1,0 +1,52 @@
+<div class="tu-info">
+  <p role="status"><b>{{ cl.result_count }}</b> pengesah</p>
+  <div class="tu-act">
+    {% if action_form and cl.result_count %}
+    <button type="button" id="tu-hapus" class="tu-btn tu-hapus">Hapus</button>
+    {% endif %}
+    {% if has_add_permission %}
+    <a href="{% url 'admin:master_pengesah_add' %}" class="tu-btn tu-pri" data-modal-form data-judul="Tambah Pengesah">
+      <svg width="16" height="16" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+      Tambah Pengesah
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="tu-wrap">
+  <table class="tu">
+    <caption style="display:none">Daftar pengesah</caption>
+    <thead>
+      <tr>
+        <th scope="col" class="c"><input type="checkbox" id="action-toggle" class="action-toggle" aria-label="Pilih semua"></th>
+        <th scope="col" class="c">Unit kerja</th>
+        <th scope="col">Jabatan</th>
+        <th scope="col">Nama</th>
+        <th scope="col">NIP</th>
+        <th scope="col" class="c">Aksi</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in cl.result_list %}
+      <tr>
+        <td class="c"><input type="checkbox" name="_selected_action" value="{{ p.pk }}" class="action-select" aria-label="Pilih {{ p.nama }}"></td>
+        <td class="c nw"><a href="{% url 'admin:master_pengesah_change' p.pk %}" class="pill p-unit" style="text-decoration:none" title="{{ p.unit_kerja.nama }}">{{ p.unit_kerja.singkatan }}</a></td>
+        <td>{{ p.jabatan }}</td>
+        <td><a class="nama" href="{% url 'admin:master_pengesah_change' p.pk %}">{{ p.nama }}</a></td>
+        <td class="nw{% if not p.nip %} mut{% endif %}">{{ p.nip|default:"-" }}</td>
+        <td class="c nw">
+          <a class="ubah" href="{% url 'admin:master_pengesah_change' p.pk %}" title="Ubah" aria-label="Ubah {{ p.nama }}">
+            <svg width="20" height="20" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>
+          </a>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" style="padding:3.5rem 1rem;text-align:center">
+        <p style="margin:0;font-weight:500;color:#334155">Belum ada pengesah</p>
+      </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% include "admin/master/_tabel_aset.html" with kata="pengesah" %}

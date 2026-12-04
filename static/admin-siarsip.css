@@ -248,3 +248,19 @@ div:has(> #result_list) {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Di dalam modal (iframe popup), sembunyikan bar judul + tombol tambah */
+body.popup #main > div:has(#header-inner) {
+    display: none;
+}
+
+/* Form di dalam modal: isi form di tengah (vertikal), tombol Simpan tetap di bawah.
+   Kalau form panjang, otomatis jadi bisa di-scroll seperti biasa. */
+body.popup #main > div:has(> #content) {
+    display: flex;
+    flex-direction: column;
+}
+body.popup #content {
+    width: 100%;
+    margin-block: auto;
+}

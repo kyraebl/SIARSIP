@@ -4,27 +4,28 @@ from unfold.admin import ModelAdmin
 
 from .models import Kategori, KodeTujuan, Pengesah
 
-
-@admin.register(KodeTujuan)
-class KodeTujuanAdmin(ModelAdmin):
-    list_display = ("kode", "nama_jabatan")
-    search_fields = ("kode", "nama_jabatan")
-
-
 @admin.register(Kategori)
 class KategoriAdmin(ModelAdmin):
+    change_list_template = "admin/master/kategori_change_list.html"
     list_display = ("kode", "nama")
     list_display_links = ("kode",)
-    sortable_by = ()          # urutan tampil mengikuti urutan yang sudah ditetapkan, tidak bisa diacak lewat judul kolom
+    sortable_by = ()          
     list_per_page = 1000
     exclude = ("urutan",)
 
     def save_model(self, request, obj, form, change):
-        if not change:   # kategori baru otomatis ditaruh di urutan paling bawah
+        if not change:   
             obj.urutan = (Kategori.objects.aggregate(Max("urutan"))["urutan__max"] or -1) + 1
         super().save_model(request, obj, form, change)
 
 
+@admin.register(KodeTujuan)
+class KodeTujuanAdmin(ModelAdmin):
+    change_list_template = "admin/master/kodetujuan_change_list.html"
+    list_display = ("kode", "nama_jabatan")
+
+
 @admin.register(Pengesah)
 class PengesahAdmin(ModelAdmin):
+    change_list_template = "admin/master/pengesah_change_list.html"
     list_display = ("unit_kerja", "jabatan", "nama", "nip")
