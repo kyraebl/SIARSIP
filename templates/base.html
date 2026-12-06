@@ -368,7 +368,9 @@
     <span class="font-display text-lg font-bold text-blue-900">SIARSIP</span>
   </div>
   <nav aria-label="Menu utama" class="flex items-center gap-5 overflow-x-auto border-t border-slate-100 px-4 text-sm font-medium">
+    {% if request.user.bisa_arsip %}
     <a href="{% url 'dashboard' %}"{% if u == 'dashboard' %} aria-current="page"{% endif %} class="whitespace-nowrap border-b-2 py-2.5 {% if u == 'dashboard' %}border-blue-700 text-blue-900{% else %}border-transparent text-slate-600{% endif %}">Dashboard</a>
+    {% endif %}
     <a href="{% url 'arsip_list' %}"{% if u == 'arsip_list' or u == 'arsip_ubah' %} aria-current="page"{% endif %} class="whitespace-nowrap border-b-2 py-2.5 {% if u == 'arsip_list' or u == 'arsip_ubah' %}border-blue-700 text-blue-900{% else %}border-transparent text-slate-600{% endif %}">Arsip</a>
     <button type="button" hx-get="{% url 'arsip_tambah' %}" hx-target="#modal-root" class="whitespace-nowrap border-b-2 border-transparent py-2.5 text-slate-600">Tambah</button>
     <a href="{% url 'arsip_inaktif_list' %}"{% if u == 'arsip_inaktif_list' %} aria-current="page"{% endif %} class="whitespace-nowrap border-b-2 py-2.5 {% if u == 'arsip_inaktif_list' %}border-blue-700 text-blue-900{% else %}border-transparent text-slate-600{% endif %}">Inaktif</a>

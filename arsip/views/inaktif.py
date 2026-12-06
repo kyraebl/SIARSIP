@@ -34,7 +34,7 @@ def _inaktif_saring(request):
 @bukan_atasan
 def arsip_inaktif_list(request):
     dasar, qs, q, tahun, bagian = _inaktif_saring(request)
-    admin = request.user.is_admin_role
+    admin = request.user.lihat_semua_bagian
     ctx = {
         "daftar": qs, "jumlah": qs.count(), "q": q, "tahun": tahun, "bagian": bagian,
         "tahun_list": dasar.order_by("-tahun").values_list("tahun", flat=True).distinct(),
@@ -56,7 +56,7 @@ def arsip_inaktif_form(request, pk=None):
     obj = get_object_or_404(ArsipInaktif.objects.untuk(user), pk=pk) if pk else None
     unit = obj.unit_kerja if obj else _unit_tujuan(request, user)
     if not unit:
-        if user.is_admin_role:
+        if user.lihat_semua_bagian:
             return _modal_pilih_unit(request, "Tambah Arsip Inaktif")
         messages.error(request, "Akun ini belum punya unit kerja. Atur dulu lewat halaman admin.")
         return HttpResponse(headers={"HX-Redirect": reverse("arsip_inaktif_list")})
@@ -97,7 +97,7 @@ def arsip_inaktif_import(request):
     user = request.user
     unit = _unit_tujuan(request, user)
     if not unit:
-        if user.is_admin_role:
+        if user.lihat_semua_bagian:
             return _modal_pilih_unit(request, "Import Arsip Inaktif dari Excel")
         messages.error(request, "Akun ini belum punya unit kerja, jadi belum bisa import.")
         return HttpResponse(headers={"HX-Redirect": reverse("arsip_inaktif_list")})

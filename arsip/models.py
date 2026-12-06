@@ -54,7 +54,7 @@ class ArsipQuerySet(models.QuerySet):
         """Filter wewenang: admin lihat semua, staf hanya unitnya sendiri."""
         if user.is_atasan:
             return self.none()
-        if user.is_admin_role:
+        if user.lihat_semua_bagian:
             return self
         return self.filter(unit_kerja=user.unit_kerja)
 

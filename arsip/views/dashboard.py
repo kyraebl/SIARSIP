@@ -12,14 +12,6 @@ from ..exports import BULAN, buat_excel_rekap_gabung, buat_pdf_rekap
 from ..models import Arsip
 from .umum import URUTAN, _bagian, _filter_periode, _periode, susun_tabel
 
-@login_required
-def dashboard(request):
-    if not request.user.bisa_arsip:
-        if request.user.bisa_surat_kasekwan:
-            return redirect("surat_masuk_list")
-        raise PermissionDenied
-    qs, bagian, _ = _bagian(request, Arsip.objects.untuk(request.user))
-    
 def _cari(qs, q):
     """Cari di uraian (nomor surat, perihal, dan seterusnya). Kosong = tidak difilter."""
     q = (q or "" ).strip()
@@ -102,6 +94,10 @@ def rekap_jenis_sifat(qs, units, tahun, bulan=None):
 
 @login_required
 def dashboard(request):
+    if not request.user.bisa_arsip:
+        if request.user.bisa_surat_kasekwan:
+            return redirect("surat_masuk_list")
+        raise PermissionDenied
     qs, bagian, _ = _bagian(request, Arsip.objects.untuk(request.user))
     atasan = request.user.is_atasan
     dasar = Arsip.objects.all() if atasan else qs
@@ -116,7 +112,7 @@ def dashboard(request):
         (f"Arsip bulan ini ({date_format(today, 'F Y')})",
         dasar.filter(tanggal__year=today.year, tanggal__month=today.month).count()),
     ]
-    admin = request.user.is_admin_role
+    admin = request.user.lihat_semua_bagian
     semua = Arsip.objects.all()   # tabel rekap menampilkan total seluruh bagian untuk semua akun
     tahun, pilihan_tahun = _tahun(request, semua)
     unit_rekap = UnitKerja.objects.order_by("id")
@@ -149,7 +145,7 @@ def dashboard(request):
 def rekap_export(request):
     """Export 4 tabel rekap (bagian, klasifikasi, jenis, sifat) dalam 1 sheet. ?tipe=pdf untuk PDF, default Excel."""
     u = request.user
-    if not (u.is_atasan or u.is_admin_role):
+    if not (u.is_atasan or u.lihat_semua_bagian):
         raise PermissionDenied
     semua = Arsip.objects.all()
     tahun, _ = _tahun(request, semua)

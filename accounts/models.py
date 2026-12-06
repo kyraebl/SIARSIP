@@ -26,6 +26,10 @@ class UnitKerja(models.Model):
         "Boleh akses Arsip Aktif/Inaktif", default=True,
         help_text="Hilangkan centang untuk unit yang hanya memakai Surat Kasekwan (contoh: Sekretaris).",
     )
+    akses_semua_bagian = models.BooleanField(
+        "Boleh melihat dan mengelola semua bagian", default=False,
+        help_text="Staf unit ini melihat arsip dan rekap semua bagian seperti Admin, tetapi tidak bisa masuk Kelola Sistem.",
+    )
 
 
 class User(AbstractUser):
@@ -63,3 +67,12 @@ class User(AbstractUser):
         if self.is_admin_role or not self.unit_kerja_id:
             return True
         return self.unit_kerja.akses_arsip
+
+    @property
+    def lihat_semua_bagian(self):
+        """Cakupan data: Admin, atau staf dari unit yang dicentang 'semua bagian'."""
+        if self.is_admin_role:
+            return True
+        if self.is_atasan or not self.unit_kerja_id:
+            return False
+        return self.unit_kerja.akses_semua_bagian

@@ -42,7 +42,7 @@ def _unit_tujuan(request, user):
     """Unit tujuan data baru. Staf: unitnya sendiri. Admin tanpa unit: dipilih lewat parameter unit."""
     if user.unit_kerja:
         return user.unit_kerja
-    if user.is_admin_role:
+    if user.lihat_semua_bagian:
         pk = request.POST.get("unit") or request.GET.get("unit")
         if pk and pk.isdigit():
             return UnitKerja.objects.filter(pk=pk).first()
@@ -115,7 +115,7 @@ def _kirim_file(request, lembar, nama_file, buat_excel_fn, buat_pdf_fn):
 
 def _bagian(request, qs):
     """Filter bagian untuk admin: ?bagian=semua atau ?bagian=<id unit>. Staf selalu unitnya sendiri."""
-    if not request.user.is_admin_role:
+    if not request.user.lihat_semua_bagian:
         return qs, "semua", None
     pilih = request.GET.get("bagian", "semua")
     unit = UnitKerja.objects.filter(pk=int(pilih)).first() if pilih.isdigit() else None

@@ -60,7 +60,7 @@ def buat_lembar(data, unit, awal, akhir, mode, awalan=""):
 def arsip_export(request):
     user = request.user
     qs, bagian, unit_pilih = _bagian(request, Arsip.objects.untuk(user))
-    if not user.is_admin_role:
+    if not user.lihat_semua_bagian:
         unit_pilih = user.unit_kerja
         if not unit_pilih:
             messages.error(request, "Akun ini belum punya unit kerja, jadi belum bisa export.")
@@ -113,7 +113,7 @@ def arsip_list(request):
         "grup": susun_tabel(qs), "jumlah": qs.count(), "q": q, "bulan": bulan, "kat": kat,
         "kategori_list": Kategori.objects.all(),
         "tahun_ini": date.today().year,
-        "units": UnitKerja.objects.order_by("id") if request.user.is_admin_role else [],
+        "units": UnitKerja.objects.order_by("id") if request.user.lihat_semua_bagian else [],
     }
     if request.headers.get("HX-Request"):
         return render(request, "arsip/aktif/_tabel.html", ctx)
@@ -130,7 +130,7 @@ def arsip_form(request, pk=None):
     obj = get_object_or_404(Arsip.objects.untuk(user), pk=pk) if pk else None
     unit = obj.unit_kerja if obj else _unit_tujuan(request, user)
     if not unit:
-        if user.is_admin_role:
+        if user.lihat_semua_bagian:
             return _modal_pilih_unit(request, "Tambah Arsip")
         messages.error(request, "Akun ini belum punya unit kerja. Atur dulu lewat halaman admin.")
         return HttpResponse(headers={"HX-Redirect": reverse("dashboard")})
@@ -215,7 +215,7 @@ def arsip_import(request):
     user = request.user
     unit = _unit_tujuan(request, user)
     if not unit:
-        if user.is_admin_role:
+        if user.lihat_semua_bagian:
             return _modal_pilih_unit(request, "Import dari Excel")
         messages.error(request, "Akun ini belum punya unit kerja, jadi belum bisa import.")
         return HttpResponse(headers={"HX-Redirect": reverse("dashboard")})

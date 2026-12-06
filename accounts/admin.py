@@ -93,6 +93,13 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
     change_list_template = "admin/accounts/user_change_list.html"
     ordering = ("username",)
 
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        formfield = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "unit_kerja":
+            w = formfield.widget
+            w.can_add_related = w.can_change_related = w.can_delete_related = w.can_view_related = False
+        return formfield
+    
     @admin.display(description="Peran")
     def peran(self, obj):
         if obj.is_admin_role:
@@ -117,5 +124,5 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
 
 @admin.register(UnitKerja)
 class UnitKerjaAdmin(ModelAdmin):
-    list_display = ("singkatan", "nama", "uraian_bebas", "akses_surat_kasekwan", "akses_arsip")
+    list_display = ("singkatan", "nama", "uraian_bebas", "akses_surat_kasekwan", "akses_arsip", "akses_semua_bagian")
     change_list_template = "admin/accounts/unitkerja_change_list.html"

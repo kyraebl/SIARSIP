@@ -26,7 +26,7 @@
           {% for t in pilihan_tahun %}<option value="{{ t }}"{% if t == tahun %} selected{% endif %}>{{ t }}</option>{% endfor %}
         </select>
       </form>
-      {% if request.user.is_atasan or request.user.is_admin_role %}
+      {% if request.user.is_atasan or request.user.lihat_semua_bagian %}
       <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
         <button type="button" class="btn btn-primary !h-10" @click="open = !open" :aria-expanded="open">
           Export rekap
