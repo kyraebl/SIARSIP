@@ -123,27 +123,42 @@ def arsip_inaktif_import(request):
 @akses_arsip
 @bukan_atasan
 def arsip_inaktif_export(request):
-    """Export arsip inaktif. mode per_tahun = satu tab per tahun, gabung = satu tab per bagian."""
-    _, qs, _, tahun, _ = _inaktif_saring(request)
-    per_unit = {}
-    for a in qs:
-        per_unit.setdefault(a.unit_kerja, []).append(a)
-    if not per_unit:
+    """Export arsip inaktif.
+
+    Semua bagian: susunan=gabung (default) = satu daftar dengan kolom BAGIAN, terpisah = satu tab per bagian.
+    Pilih satu bagian = daftar bagian itu saja. mode per_tahun = satu tab per tahun, gabung = satu tab.
+    """
+    _, qs, _, tahun, bagian = _inaktif_saring(request)
+    if not qs.exists():
         messages.error(request, "Tidak ada arsip inaktif untuk diexport.")
         return redirect("arsip_inaktif_list")
 
+    mode = request.GET.get("mode", "per_tahun")
+    gabung_unit = (request.user.lihat_semua_bagian and bagian == "semua"
+                   and request.GET.get("susunan", "gabung") != "terpisah")
+
+    if gabung_unit:
+        kelompok = [(None, list(qs.order_by("kode", "unit_kerja_id", "no_berkas", "no_urut", "id")))]
+    else:
+        per_unit = {}
+        for a in qs:
+            per_unit.setdefault(a.unit_kerja, []).append(a)
+        kelompok = list(per_unit.items())
+
     lembar = []
-    for unit, daftar in per_unit.items():
-        if request.GET.get("mode", "per_tahun") == "per_tahun":
+    for unit, daftar in kelompok:
+        awalan = f"{unit.singkatan} " if unit else ""
+        if mode == "per_tahun":
             per_tahun = {}
             for a in daftar:
                 per_tahun.setdefault(a.tahun, []).append(a)
             for th in sorted(per_tahun):
-                lembar.append((f"{unit.singkatan} {th}", unit, per_tahun[th]))
+                lembar.append((f"{awalan}{th}", unit, per_tahun[th]))
         else:
-            lembar.append((unit.singkatan, unit, daftar))
+            lembar.append((unit.singkatan if unit else "Semua Bagian", unit, daftar))
 
-    label = next(iter(per_unit)).singkatan if len(per_unit) == 1 else "Semua Bagian"
+    unit_ada = [u for u, _ in kelompok if u]
+    label = unit_ada[0].singkatan if len(unit_ada) == 1 else "Semua Bagian"
     if tahun.isdigit():
         label += f" {tahun}"
     return _kirim_file(request, lembar, f"Daftar Arsip Inaktif {label}", buat_excel_inaktif, buat_pdf_inaktif)

@@ -18,9 +18,17 @@
             {% if units %}
             <div>
               <label for="x-bagian" class="lbl">Bagian</label>
-              <select id="x-bagian" name="bagian" class="field !h-10">
+              <select id="x-bagian" name="bagian" class="field !h-10"
+                      onchange="document.getElementById('x-susunan-box').style.display = this.value === 'semua' ? '' : 'none'">
                 <option value="semua">Semua bagian</option>
-                {% for u in units %}<option value="{{ u.pk }}">{{ u.nama }}</option>{% endfor %}
+                {% for u in units %}<option value="{{ u.pk }}">{{ u.singkatan }} - {{ u.nama }}</option>{% endfor %}
+              </select>
+            </div>
+            <div id="x-susunan-box">
+              <label for="x-susunan" class="lbl">Susunan semua bagian</label>
+              <select id="x-susunan" name="susunan" class="field !h-10">
+                <option value="gabung">Digabung jadi satu daftar</option>
+                <option value="terpisah">Dipisah per bagian</option>
               </select>
             </div>
             {% endif %}

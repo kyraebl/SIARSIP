@@ -94,8 +94,9 @@ def arsip_export(request):
 @bukan_atasan
 def arsip_list(request):
     qs = (Arsip.objects.untuk(request.user)
-          .select_related("kategori", "kode_tujuan")
+          .select_related("kategori", "kode_tujuan", "unit_kerja")
           .order_by(*URUTAN))
+    qs, bagian, _ = _bagian(request, qs)
     q = request.GET.get("q", "").strip()
     bulan = request.GET.get("bulan", "")
     kat = request.GET.get("kat", "")
@@ -113,6 +114,8 @@ def arsip_list(request):
         "grup": susun_tabel(qs), "jumlah": qs.count(), "q": q, "bulan": bulan, "kat": kat,
         "kategori_list": Kategori.objects.all(),
         "tahun_ini": date.today().year,
+        "bagian": bagian,
+        "tampil_bagian": request.user.lihat_semua_bagian and bagian == "semua",
         "units": UnitKerja.objects.order_by("id") if request.user.lihat_semua_bagian else [],
     }
     if request.headers.get("HX-Request"):

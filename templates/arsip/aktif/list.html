@@ -79,6 +79,15 @@
       <label for="f-bulan" class="lbl">Bulan</label>
       <input id="f-bulan" type="month" name="bulan" value="{{ bulan }}" class="field !h-10 !w-44">
     </div>
+    {% if units %}
+    <div>
+      <label for="f-bagian" class="lbl">Bagian</label>
+      <select id="f-bagian" name="bagian" class="field !h-10 !w-auto">
+        <option value="semua">Semua bagian</option>
+        {% for u in units %}<option value="{{ u.pk }}"{% if bagian == u.pk|stringformat:"s" %} selected{% endif %}>{{ u.singkatan }} - {{ u.nama }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
     <div>
       <label for="f-kat" class="lbl">Kategori klasifikasi</label>
       <select id="f-kat" name="kat" class="field !h-10 !w-64">

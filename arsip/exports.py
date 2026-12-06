@@ -217,16 +217,17 @@ LEBAR_INAKTIF = [10, 10, 12, 28, 70, 9, 12, 12, 8, 14, 32]
 
 
 def buat_excel_inaktif(lembar):
-    """lembar: list (nama tab, unit, daftar ArsipInaktif)."""
+    """lembar: list (nama tab, unit, daftar ArsipInaktif). unit None = gabungan semua bagian."""
     wb = Workbook()
     wb.remove(wb.active)
-    n = len(LEBAR_INAKTIF)
     for nama, unit, daftar in lembar:
+        gabungan = unit is None
+        n = len(LEBAR_INAKTIF)
         ws = wb.create_sheet(nama[:31])
         for i, w in enumerate(LEBAR_INAKTIF, start=1):
             ws.column_dimensions[get_column_letter(i)].width = w
 
-        for baris, teks in ((1, "DAFTAR ARSIP INAKTIF"), (2, unit.nama.upper())):
+        for baris, teks in ((1, "DAFTAR ARSIP INAKTIF"), (2, "SEMUA BAGIAN" if gabungan else unit.nama.upper())):
             ws.merge_cells(start_row=baris, end_row=baris, start_column=1, end_column=n)
             ws.cell(baris, 1, teks).font = Font(bold=True, size=12)
             ws.cell(baris, 1).alignment = Alignment(horizontal="center")
@@ -248,10 +249,10 @@ def buat_excel_inaktif(lembar):
         r = 6
         kode_lalu = None
         for a in daftar:
-            nilai = [a.no_berkas, a.no_urut, a.kode if a.kode != kode_lalu else "", a.indeks,
+            nilai = [a.no_berkas, a.no_urut, a.kode if (a.kode, a.unit_kerja.singkatan) != kode_lalu else "", a.indeks,
                      a.uraian, a.tahun, f"{a.jumlah} berkas", a.get_keterangan_display(),
                      a.box, a.get_keamanan_display(), a.lokasi_simpan]
-            kode_lalu = a.kode
+            kode_lalu = (a.kode, a.unit_kerja.singkatan)
             for k, v in enumerate(nilai, start=1):
                 c = ws.cell(r, k, v)
                 c.border = KOTAK
@@ -401,14 +402,14 @@ def _cerita_inaktif(unit, daftar):
     kode_lalu = None
     for a in daftar:
         rows.append([_p(a.no_berkas, G_TENGAH), _p(a.no_urut, G_TENGAH),
-                     _p(a.kode if a.kode != kode_lalu else "", G_TENGAH), _p(a.indeks),
+                     _p(a.kode if (a.kode, a.unit_kerja.singkatan) != kode_lalu else "", G_TENGAH), _p(a.indeks),
                      _p(a.uraian), _p(a.tahun, G_TENGAH), _p(f"{a.jumlah} berkas", G_TENGAH),
                      _p(a.get_keterangan_display(), G_TENGAH), _p(a.box, G_TENGAH),
                      _p(a.get_keamanan_display(), G_TENGAH), _p(a.lokasi_simpan)])
-        kode_lalu = a.kode
-    return [_p("DAFTAR ARSIP INAKTIF", G_JUDUL), Spacer(1, 2), _p(unit.nama.upper(), G_JUDUL),
+        kode_lalu = (a.kode, a.unit_kerja.singkatan)
+    return [_p("DAFTAR ARSIP INAKTIF", G_JUDUL), Spacer(1, 2),
+            _p("SEMUA BAGIAN" if unit is None else unit.nama.upper(), G_JUDUL),
             Spacer(1, 10), _tabel_pdf(rows, lebar, spans, 2, tanpa)]
-
 
 def _bangun_pdf(bagian_bagian, judul):
     cerita = []
