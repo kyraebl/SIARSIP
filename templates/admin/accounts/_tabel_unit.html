@@ -55,6 +55,7 @@
         <th scope="col">Nama unit kerja</th>
         <th scope="col" class="c">Uraian bebas</th>
         <th scope="col" class="c">Akses Surat Kasekwan</th>
+        <th scope="col" class="c">Akses Arsip</th>
         <th scope="col" class="c">Aksi</th>
       </tr>
     </thead>
@@ -66,6 +67,7 @@
         <td>{{ u.nama }}</td>
         <td class="c nw"><span class="pill {% if u.uraian_bebas %}p-ok{% else %}p-no{% endif %}">{% if u.uraian_bebas %}Ya{% else %}Tidak{% endif %}</span></td>
         <td class="c nw"><span class="pill {% if u.akses_surat_kasekwan %}p-ok{% else %}p-no{% endif %}">{% if u.akses_surat_kasekwan %}Ya{% else %}Tidak{% endif %}</span></td>
+        <td class="c nw"><span class="pill {% if u.akses_arsip %}p-ok{% else %}p-no{% endif %}">{% if u.akses_arsip %}Ya{% else %}Tidak{% endif %}</span></td>
         <td class="c nw">
           <a class="ubah" href="{% url 'admin:accounts_unitkerja_change' u.pk %}" title="Ubah" aria-label="Ubah {{ u.singkatan }}">
             <svg width="20" height="20" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>

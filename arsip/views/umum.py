@@ -29,6 +29,14 @@ def akses_surat_kasekwan(view):
         return view(request, *a, **kw)
     return _w
 
+def akses_arsip(view):
+    """Arsip Aktif/Inaktif tidak boleh dibuka unit yang akses arsipnya dimatikan (lihat Unit Kerja)."""
+    @wraps(view)
+    def _w(request, *a, **kw):
+        if not request.user.bisa_arsip:
+            raise PermissionDenied
+        return view(request, *a, **kw)
+    return _w
 
 def _unit_tujuan(request, user):
     """Unit tujuan data baru. Staf: unitnya sendiri. Admin tanpa unit: dipilih lewat parameter unit."""

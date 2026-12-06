@@ -28,6 +28,10 @@ DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 DATABASES['default'].setdefault('OPTIONS', {})
 DATABASES['default']['OPTIONS']['connect_timeout'] = 30
 
+import sys
+if 'test' in sys.argv:
+    DATABASES['default'] = {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}
+    
 ALLOWED_HOSTS = ['10.103.34.89', 'siarsip.web.id', '.vercel.app', 'localhost', '127.0.0.1']
 
 CSRF_TRUSTED_ORIGINS = [

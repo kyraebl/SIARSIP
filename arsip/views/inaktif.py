@@ -13,8 +13,7 @@ from ..exports import buat_excel_inaktif, buat_pdf_inaktif
 from ..models import ArsipInaktif
 from ..forms import ArsipInaktifForm, ImportExcelForm
 from ..importer import ImportGagal, proses_import_inaktif
-from .umum import _bagian, _kirim_file, _modal_pilih_unit, _unit_tujuan, bukan_atasan
-
+from .umum import _bagian, _kirim_file, _modal_pilih_unit, _unit_tujuan, akses_arsip, bukan_atasan
 
 def _inaktif_saring(request):
     """Arsip inaktif sesuai wewenang dan filter (bagian untuk admin, tahun, kata kunci)."""
@@ -31,6 +30,7 @@ def _inaktif_saring(request):
 
 
 @login_required
+@akses_arsip
 @bukan_atasan
 def arsip_inaktif_list(request):
     dasar, qs, q, tahun, bagian = _inaktif_saring(request)
@@ -47,6 +47,7 @@ def arsip_inaktif_list(request):
 
 
 @login_required
+@akses_arsip
 @bukan_atasan
 def arsip_inaktif_form(request, pk=None):
     if not request.headers.get("HX-Request"):
@@ -76,6 +77,7 @@ def arsip_inaktif_form(request, pk=None):
 
 
 @login_required
+@akses_arsip
 @bukan_atasan
 @require_POST
 def arsip_inaktif_hapus(request, pk):
@@ -87,6 +89,7 @@ def arsip_inaktif_hapus(request, pk):
 
 
 @login_required
+@akses_arsip
 @bukan_atasan
 def arsip_inaktif_import(request):
     if not request.headers.get("HX-Request"):
@@ -117,6 +120,7 @@ def arsip_inaktif_import(request):
 
 
 @login_required
+@akses_arsip
 @bukan_atasan
 def arsip_inaktif_export(request):
     """Export arsip inaktif. mode per_tahun = satu tab per tahun, gabung = satu tab per bagian."""

@@ -7,12 +7,19 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Sum
 from django.db.models.functions import ExtractMonth
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from ..exports import BULAN, buat_excel_rekap_gabung, buat_pdf_rekap
 from ..models import Arsip
 from .umum import URUTAN, _bagian, _filter_periode, _periode, susun_tabel
 
-
+@login_required
+def dashboard(request):
+    if not request.user.bisa_arsip:
+        if request.user.bisa_surat_kasekwan:
+            return redirect("surat_masuk_list")
+        raise PermissionDenied
+    qs, bagian, _ = _bagian(request, Arsip.objects.untuk(request.user))
+    
 def _cari(qs, q):
     """Cari di uraian (nomor surat, perihal, dan seterusnya). Kosong = tidak difilter."""
     q = (q or "" ).strip()

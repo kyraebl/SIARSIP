@@ -22,6 +22,10 @@ class UnitKerja(models.Model):
         help_text="Centang agar staf unit ini bisa membuka menu Surat Masuk dan Surat Keluar Kasekwan. "
                   "Admin selalu bisa.",
     )
+    akses_arsip = models.BooleanField(
+        "Boleh akses Arsip Aktif/Inaktif", default=True,
+        help_text="Hilangkan centang untuk unit yang hanya memakai Surat Kasekwan (contoh: Sekretaris).",
+    )
 
 
 class User(AbstractUser):
@@ -52,3 +56,10 @@ class User(AbstractUser):
         if self.is_admin_role:
             return True
         return bool(self.unit_kerja_id and self.unit_kerja.akses_surat_kasekwan)
+
+    @property
+    def bisa_arsip(self):
+        """Boleh membuka Arsip Aktif/Inaktif, kecuali unitnya dimatikan aksesnya."""
+        if self.is_admin_role or not self.unit_kerja_id:
+            return True
+        return self.unit_kerja.akses_arsip

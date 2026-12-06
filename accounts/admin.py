@@ -117,5 +117,5 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
 
 @admin.register(UnitKerja)
 class UnitKerjaAdmin(ModelAdmin):
-    list_display = ("singkatan", "nama", "uraian_bebas", "akses_surat_kasekwan")
+    list_display = ("singkatan", "nama", "uraian_bebas", "akses_surat_kasekwan", "akses_arsip")
     change_list_template = "admin/accounts/unitkerja_change_list.html"

@@ -100,20 +100,24 @@ class RekapBagianTests(TestCase):
             sorted({2025, 2026, date.today().year}),
         )
 
-    def test_staf_hanya_melihat_bagiannya_sendiri(self):
+    def test_staf_melihat_rekap_semua_bagian(self):
         rekap, _ = self.rekap(self.staf_tu, tahun=2026)
 
-        self.assertEqual(self.per_unit(rekap), {"TU": [3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]})
-        self.assertEqual(rekap["jumlah"], [3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-        self.assertEqual(rekap["total"][-1], 4)
+        self.assertEqual(self.per_unit(rekap), {
+            "TU": [3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "PI": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4],
+            "PP": [0] * 12,
+            "Satker": [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0],
+        })
+        self.assertEqual(rekap["total"][-1], 11)
 
     def test_staf_tanpa_unit_kerja_tidak_error(self):
         tanpa_unit = User.objects.create_user("tanpa_unit", password="x")
 
         rekap, _ = self.rekap(tanpa_unit, tahun=2026)
 
-        self.assertEqual(rekap["baris"], [])
-        self.assertEqual(rekap["total"], [0] * 12)
+        self.assertEqual(len(rekap["baris"]), 4)
+        self.assertEqual(rekap["total"][-1], 11)
 
     def test_filter_bagian_daftar_isi_tidak_mengubah_rekap(self):
         rekap, _ = self.rekap(self.admin, tahun=2026, bagian=self.pi.pk)
@@ -154,7 +158,7 @@ class SuratKeluarTests(TestCase):
     def setUpTestData(cls):
         cls.um = Kategori.objects.create(kode="UM", nama="Umum")
         cls.hk = Kategori.objects.create(kode="HK", nama="Hukum")
-        cls.tu = UnitKerja.objects.create(nama="Tata Usaha", singkatan="TU")
+        cls.tu = UnitKerja.objects.create(nama="Tata Usaha", singkatan="TU", akses_surat_kasekwan=True)
         cls.staf = User.objects.create_user("staf", password="x", unit_kerja=cls.tu)
         cls.atasan = User.objects.create_user("bos", password="x", role=User.Role.ATASAN)
 
@@ -180,7 +184,7 @@ class SuratKeluarTests(TestCase):
 
     def isian(self, **kw):
         data = {
-            "kategori": self.um.pk, "sub_kode": "0102", "kode_jenis": "b", "kode_unit": "Aa",
+            "kategori": self.um.pk, "sub_kode": "0102", "kode_unit": "Aa",
             "nomor_urut": "42", "tanggal_surat": "2026-03-30T18:47:21",
             "tanggal_penerimaan": "2026-03-30T18:51:43", "sifat": "biasa",
             "isi_ringkas": "Finalisasi Perumusan Rekomendasi DSDAN",
@@ -192,6 +196,17 @@ class SuratKeluarTests(TestCase):
     def test_nomor_dirangkai_per_bagian(self):
         s = self.buat()
         self.assertEqual(s.nomor_lengkap, "UM0102/B/Aa/2026/042")
+
+    def test_kode_jenis_otomatis_mengikuti_sifat(self):
+        for sifat, kode in [("biasa", "B"), ("terbatas", "T"), ("rahasia", "R")]:
+            SuratKeluar.objects.all().delete()
+            r = self.client.post(reverse("surat_keluar_tambah"), self.isian(sifat=sifat), **HX)
+            self.assertEqual(r["HX-Refresh"], "true")
+            self.assertEqual(SuratKeluar.objects.get().nomor_lengkap, f"UM0102/{kode}/Aa/2026/042")
+        s = SuratKeluar.objects.get()
+        self.client.post(reverse("surat_keluar_ubah", args=[s.pk]), self.isian(sifat="biasa"), **HX)
+        s.refresh_from_db()
+        self.assertEqual(s.kode_jenis, "B")   # ganti sifat -> kode ikut berubah
 
     def test_halaman_list_dan_judul_tengah(self):
         self.buat()
@@ -272,9 +287,9 @@ class SuratKeluarTests(TestCase):
             r = self.client.get(url, p, **HX)
             return [s.nomor_lengkap for s in r.context["daftar"]]
         self.assertEqual(len(nomor()), 2)
-        self.assertEqual(nomor(q="Rancangan"), ["HK0101/B/Aa/2026/016"])
+        self.assertEqual(nomor(q="Rancangan"), ["HK0101/R/Aa/2026/016"])
         self.assertEqual(nomor(bulan="2026-03"), ["UM0102/B/Aa/2026/042"])
-        self.assertEqual(nomor(sifat="rahasia"), ["HK0101/B/Aa/2026/016"])
+        self.assertEqual(nomor(sifat="rahasia"), ["HK0101/R/Aa/2026/016"])
         self.assertEqual(nomor(kat="UM"), ["UM0102/B/Aa/2026/042"])
 
     def test_export_excel_judul_tengah_dan_kolom_terpisah(self):

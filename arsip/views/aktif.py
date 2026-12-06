@@ -14,8 +14,7 @@ from ..models import Arsip
 from ..forms import ArsipForm, ImportExcelForm
 from ..importer import ImportGagal, proses_import
 from ..audit import catat
-from .umum import URUTAN, _bagian, _bulan_berikut, _filter_periode, _kirim_file, _modal_pilih_unit, _periode, _unit_tujuan, bukan_atasan, susun_tabel
-
+from .umum import URUTAN, _bagian, _bulan_berikut, _filter_periode, _kirim_file, _modal_pilih_unit, _periode, _unit_tujuan, akses_arsip, bukan_atasan, susun_tabel
 
 def buat_lembar(data, unit, awal, akhir, mode, awalan=""):
     """Kumpulan tab Excel untuk satu kelompok data. unit=None berarti gabungan semua bagian.
@@ -57,6 +56,7 @@ def buat_lembar(data, unit, awal, akhir, mode, awalan=""):
 
 
 @login_required
+@akses_arsip
 def arsip_export(request):
     user = request.user
     qs, bagian, unit_pilih = _bagian(request, Arsip.objects.untuk(user))
@@ -90,6 +90,7 @@ def arsip_export(request):
 
 
 @login_required
+@akses_arsip
 @bukan_atasan
 def arsip_list(request):
     qs = (Arsip.objects.untuk(request.user)
@@ -120,6 +121,7 @@ def arsip_list(request):
 
 
 @login_required
+@akses_arsip
 def arsip_form(request, pk=None):
     if not request.headers.get("HX-Request"):
         return redirect("dashboard")
@@ -163,6 +165,7 @@ def arsip_form(request, pk=None):
 
 
 @login_required
+@akses_arsip
 @bukan_atasan
 @require_POST
 def arsip_hapus(request, pk):
@@ -174,6 +177,7 @@ def arsip_hapus(request, pk):
 
 
 @login_required
+@akses_arsip
 def arsip_berkas(request, pk):
     a = get_object_or_404(Arsip.objects.untuk(request.user), pk=pk)
     if not a.berkas:
@@ -203,6 +207,7 @@ def arsip_berkas(request, pk):
 
 
 @login_required
+@akses_arsip
 def arsip_import(request):
     if not request.headers.get("HX-Request"):
         return redirect("dashboard")
