@@ -5,7 +5,6 @@ from django.shortcuts import render
 from django.template.response import TemplateResponse
 from django.urls import path
 from unfold.admin import ModelAdmin
-from urllib3 import request
 
 from accounts.models import UnitKerja
 from .exports import BULAN
