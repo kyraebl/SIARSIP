@@ -152,7 +152,7 @@
   </form>
 </div>
 
-{% include "admin/arsip/import_panel.html" with compact=True %}
+{% include "admin/shared/import_panel.html" with compact=True %}
 
 <script>
 (function () {
@@ -191,4 +191,4 @@
   document.getElementById('pa-q').addEventListener('search', function () { if (this.value === '') kirim(); });
 })();
 </script>
-{% include "admin/arsip/_modal_form.html" %}
+{% include "admin/shared/_modal_form.html" %}

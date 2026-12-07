@@ -1,7 +1,6 @@
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Max, Min, Q
-from django.shortcuts import render
 from django.template.response import TemplateResponse
 from django.urls import path
 from unfold.admin import ModelAdmin
@@ -9,7 +8,6 @@ from unfold.admin import ModelAdmin
 from accounts.models import UnitKerja
 from .exports import BULAN
 from .forms import ImportExcelForm
-from .importer import ImportGagal, proses_import
 from .models import Arsip, ArsipInaktif, AuditLog
 from .views.dashboard import _tahun, rekap_bagian, rekap_jenis_sifat, rekap_klasifikasi
 from unfold.decorators import display
@@ -47,10 +45,10 @@ class ArsipAdmin(AuditMixin, ModelAdmin):
     list_display = ("kode_klasifikasi", "uraian", "tanggal", "jumlah",
                     "keterangan", "keamanan", "unit_kerja")
     readonly_fields = ("uraian",)
-    list_before_template = "admin/arsip/panel_aktif.html"
+    list_before_template = "admin/aktif/panel.html"
     ordering = URUTAN
     list_select_related = ("kategori", "kode_tujuan", "unit_kerja")
-    change_list_template = "admin/arsip/arsip_change_list.html"
+    change_list_template = "admin/aktif/change_list.html"
 
     def get_search_results(self, request, queryset, search_term):
         term = search_term.strip()
@@ -119,13 +117,13 @@ class ArsipAdmin(AuditMixin, ModelAdmin):
             raise PermissionDenied
         context = {**self.admin_site.each_context(request), "title": "Dashboard",
                    **self._rekap(request)}
-        return TemplateResponse(request, "admin/arsip/dashboard.html", context)
+        return TemplateResponse(request, "admin/dashboard/index.html", context)
 
     def import_view(self, request):
         """Import Excel dari halaman admin. Bagian tujuan dipilih manual karena superadmin tidak punya unit kerja."""
         if request.method != "POST" or not self.has_add_permission(request):
             raise PermissionDenied
-        tmpl = "admin/arsip/_hasil_import.html"
+        tmpl = "admin/aktif/_hasil_import.html"
         uid = request.POST.get("unit", "")
         unit = UnitKerja.objects.filter(pk=uid).first() if uid.isdigit() else None
         if not unit:
@@ -154,10 +152,6 @@ class ArsipAdmin(AuditMixin, ModelAdmin):
         batas = Arsip.objects.aggregate(a=Min("tanggal"), b=Max("tanggal"))
         th = request.GET.get("tanggal__year", "")
         tm = request.GET.get("tanggal__month", "")
-        if "o" in request.GET:
-            q = request.GET.copy()
-            q.pop("o")
-            return redirect(f"{request.path}?{q.urlencode()}" if q else request.path)
         extra_context = {
             **(extra_context or {}),
             "export_units": UnitKerja.objects.order_by("id"),
@@ -190,10 +184,10 @@ class ArsipInaktifAdmin(AuditMixin, ModelAdmin):
         "no_berkas_", "no_urut_", "kode", "indeks", "uraian", "tahun",
         "jumlah_", "asli_copy", "box", "keamanan", "lokasi_simpan_", "bagian",
     )
-    list_before_template = "admin/arsip/panel_inaktif.html"
-    ordering = ("unit_kerja_id", "kode", "no_berkas", "no_urut", "id")
+    list_before_template = "admin/inaktif/panel.html"
+    ordering = ("no_berkas", "no_urut", "unit_kerja_id", "kode", "id")
     list_select_related = ("unit_kerja",)
-    change_list_template = "admin/arsip/arsipinaktif_change_list.html"
+    change_list_template = "admin/inaktif/change_list.html"
 
     def get_search_results(self, request, queryset, search_term):
         term = search_term.strip()
@@ -214,7 +208,7 @@ class ArsipInaktifAdmin(AuditMixin, ModelAdmin):
         """Import Excel arsip inaktif dari admin. Bagian tujuan dipilih manual."""
         if request.method != "POST" or not self.has_add_permission(request):
             raise PermissionDenied
-        tmpl = "admin/arsip/_hasil_import_inaktif.html"
+        tmpl = "admin/inaktif/_hasil_import.html"
         uid = request.POST.get("unit", "")
         unit = UnitKerja.objects.filter(pk=uid).first() if uid.isdigit() else None
         if not unit:
@@ -277,8 +271,8 @@ class AuditLogAdmin(ModelAdmin):
     list_filter = ("aksi", "objek", ("user", admin.RelatedOnlyFieldListFilter))
     search_fields = ("username", "keterangan", "objek_id", "ip")
     ordering = ("-waktu",)
-    list_before_template = "admin/arsip/panel_log.html"
-    change_list_template = "admin/arsip/auditlog_change_list.html"
+    list_before_template = "admin/log/panel.html"
+    change_list_template = "admin/log/change_list.html"
 
     def changelist_view(self, request, extra_context=None):
         extra_context = {**(extra_context or {}), "log_hari": getattr(settings, "AUDIT_RETENTION_DAYS", 90)}
