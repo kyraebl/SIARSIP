@@ -29,4 +29,5 @@ urlpatterns = [
     path("surat-masuk/<int:pk>/hapus/", views.surat_masuk_hapus, name="surat_masuk_hapus"),
     path("surat-masuk/<int:pk>/berkas/", views.surat_masuk_berkas, name="surat_masuk_berkas"),
     path("surat-masuk/export/", views.surat_masuk_export, name="surat_masuk_export"),
+    path("berkas/presign/", views.berkas_presign, name="berkas_presign"),
 ]

@@ -1,7 +1,7 @@
 from django import forms
 from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
-
+from .validators import cek_berkas_r2
 from .models import Arsip, ArsipInaktif, SuratKeluar, SuratMasuk
 
 INPUT = ("w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm "
@@ -171,6 +171,13 @@ class SuratKeluarForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        kunci_r2 = self.data.get("berkas_kunci", "").strip()
+        if kunci_r2:
+            try:
+                cek_berkas_r2(kunci_r2, "surat_keluar")
+                data["berkas"] = kunci_r2
+            except forms.ValidationError as e:
+                self.add_error("berkas", e)
         kunci = ("kategori", "sub_kode", "sifat", "kode_unit", "nomor_urut", "tanggal_surat")
         if all(data.get(k) for k in kunci):
             from django.utils import timezone

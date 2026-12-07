@@ -103,6 +103,7 @@ def surat_keluar_form(request, pk=None):
         "judul": "Ubah Surat Keluar" if obj else "Tambah Surat Keluar",
         "max_mb": settings.MAX_UPLOAD_MB,
         "kategori_map": {str(k.pk): k.kode for k in Kategori.objects.all()},
+        "pakai_r2": settings.USE_R2,
     })
 
 
