@@ -69,6 +69,17 @@ class ArsipForm(forms.ModelForm):
                 raise forms.ValidationError("File harus berupa PDF yang valid.")
         return f
 
+    def clean(self):
+        data = super().clean()
+        kunci_r2 = self.data.get("berkas_kunci", "").strip()
+        if kunci_r2:
+            try:
+                cek_berkas_r2(kunci_r2, "berkas")
+                data["berkas"] = kunci_r2
+            except forms.ValidationError as e:
+                self.add_error("berkas", e)
+        return data
+
     def clean_nomor_surat(self):
         return self.cleaned_data["nomor_surat"].strip().upper()    
 
@@ -246,11 +257,9 @@ class SuratMasukForm(forms.ModelForm):
             self.initial.setdefault("tanggal_penerimaan", sekarang)
 
     def clean_kode_asal(self):
-        # Dibiarkan seperti yang diketik (DK, Az, Bbws9), hanya dibuang spasi di tepi
         return self.cleaned_data["kode_asal"].strip()
 
     def clean_nomor_urut(self):
-        # Nomor dari pengirim ditulis apa adanya (tidak diberi nol di depan)
         return self.cleaned_data["nomor_urut"].strip()
 
     def clean_berkas(self):
@@ -263,6 +272,17 @@ class SuratMasukForm(forms.ModelForm):
             if kepala != b"%PDF-":
                 raise forms.ValidationError("File harus berupa PDF yang valid.")
         return f
+
+    def clean(self):
+        data = super().clean()
+        kunci_r2 = self.data.get("berkas_kunci", "").strip()
+        if kunci_r2:
+            try:
+                cek_berkas_r2(kunci_r2, "surat_masuk")
+                data["berkas"] = kunci_r2
+            except forms.ValidationError as e:
+                self.add_error("berkas", e)
+        return data
 
 
 class ImportExcelForm(forms.Form):

@@ -1,4 +1,4 @@
-from django.http import HttpResponse, FileResponse, Http404
+﻿from django.http import HttpResponse, FileResponse, Http404
 from accounts.models import UnitKerja
 from django.conf import settings
 from django.utils.formats import date_format
@@ -163,6 +163,7 @@ def arsip_form(request, pk=None):
         "bebas": form.bebas,
         "pilih_unit": not user.unit_kerja and not obj,
         "unit": unit,
+        "pakai_r2": settings.USE_R2,
     }
     return render(request, "website/aktif/_modal_form.html", ctx)
 

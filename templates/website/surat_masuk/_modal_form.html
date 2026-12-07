@@ -1,14 +1,16 @@
 {{ kategori_map|json_script:"sm-kategori-map" }}
 
-<div x-data="suratMasukForm()" x-trap.noscroll="true" @keydown.escape.window="close()" @click.self="close()"
+<div x-data="suratMasukForm()" data-r2="{{ pakai_r2|yesno:'1,0' }}" data-presign="{% url 'berkas_presign' %}"
+     x-trap.noscroll="true" @keydown.escape.window="close()" @click.self="close()"
      x-init="$nextTick(() => $refs.form.querySelector('input:not([type=hidden]), select, textarea')?.focus())"
      role="dialog" aria-modal="true" aria-labelledby="modal-judul"
      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
   <form method="post" hx-post="{{ request.path }}" hx-target="#modal-root" hx-disabled-elt="#btn-simpan"
         enctype="multipart/form-data" hx-encoding="multipart/form-data"
-        x-ref="form" @input="update()" @change="update()" x-init="$nextTick(() => update())"
+        x-ref="form" @htmx:confirm="unggah($event)" @input="update()" @change="update()" x-init="$nextTick(() => update())"
         class="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl bg-white shadow-xl">
     {% csrf_token %}
+    <input type="hidden" name="berkas_kunci" x-ref="kunci">
     <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
       <h2 id="modal-judul" class="text-lg font-semibold text-slate-900">{{ judul }}</h2>
       <button type="button" @click="close()" aria-label="Tutup" class="-mr-2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700">
@@ -40,6 +42,8 @@
           {% else %}
           <p class="mt-1 text-xs text-slate-600">Opsional, format PDF maksimal {{ max_mb }} MB.</p>
           {% endif %}
+          <p x-show="mengunggah" x-cloak class="mt-1 text-xs text-blue-700">Mengunggah berkas…</p>
+          <p x-show="galat" x-cloak x-text="galat" role="alert" class="mt-1 text-xs text-red-700"></p>
         </div>
       </div>
     </div>
@@ -52,7 +56,7 @@
 
     <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
       <button type="button" @click="close()" class="btn border border-slate-300 bg-white font-medium text-slate-700 hover:bg-slate-50">Batal</button>
-      <button id="btn-simpan" type="submit" class="btn btn-primary disabled:opacity-60">Simpan</button>
+      <button id="btn-simpan" type="submit" :disabled="mengunggah" class="btn btn-primary disabled:opacity-60">Simpan</button>
     </div>
   </form>
 </div>

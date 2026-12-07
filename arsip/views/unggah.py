@@ -1,6 +1,6 @@
+import os
 import re
 import uuid
-import os
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -8,34 +8,40 @@ from django.core.files.storage import default_storage
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
-from .umum import akses_surat_kasekwan
+# jenis -> folder di R2
+FOLDER = {"arsip": "berkas", "surat_keluar": "surat_keluar", "surat_masuk": "surat_masuk"}
 
-FOLDER = {"surat_keluar": "surat_keluar", "surat_masuk": "surat_masuk"}
+
+def _boleh(user, jenis):
+    if jenis == "arsip":
+        return user.bisa_arsip and not user.is_atasan
+    return user.bisa_surat_kasekwan
 
 
 def buat_kunci(jenis, nama_asli):
-    """Nama file di R2: <folder>/<kode acak>-<nama bersih>.pdf, sama gayanya dengan models.py."""
+    """<folder>/<kode acak>-<nama bersih>.pdf (kode acak mencegah nama bentrok)."""
     dasar = os.path.splitext(os.path.basename(nama_asli))[0]
-    dasar = re.sub(r"[^\w\s().\-]", "", dasar).strip()[:45] or "surat"
+    dasar = re.sub(r"[^\w\s().\-]", "", dasar).strip()[:45] or "berkas"
     return f"{FOLDER[jenis]}/{uuid.uuid4().hex[:8]}-{dasar}.pdf"
 
 
 @login_required
-@akses_surat_kasekwan
 @require_POST
 def berkas_presign(request):
     if not settings.USE_R2:
         return JsonResponse({"error": "Upload langsung hanya aktif di R2."}, status=400)
 
     jenis = request.POST.get("jenis", "")
+    if jenis not in FOLDER:
+        return JsonResponse({"error": "Jenis berkas tidak dikenal."}, status=400)
+    if not _boleh(request.user, jenis):
+        return JsonResponse({"error": "Tidak punya akses."}, status=403)
+
     nama = request.POST.get("nama", "")
     try:
         ukuran = int(request.POST.get("ukuran", ""))
     except ValueError:
         return JsonResponse({"error": "Ukuran file tidak valid."}, status=400)
-
-    if jenis not in FOLDER:
-        return JsonResponse({"error": "Jenis berkas tidak dikenal."}, status=400)
     if not nama.lower().endswith(".pdf"):
         return JsonResponse({"error": "File harus berformat PDF."}, status=400)
     if ukuran <= 0 or ukuran > settings.MAX_UPLOAD_MB * 1024 * 1024:
@@ -49,7 +55,7 @@ def berkas_presign(request):
             "Bucket": default_storage.bucket_name,
             "Key": kunci,
             "ContentType": "application/pdf",
-            "ContentLength": ukuran,   
+            "ContentLength": ukuran,
         },
         ExpiresIn=300,
     )

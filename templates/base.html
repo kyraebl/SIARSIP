@@ -230,10 +230,47 @@
     #tabel.htmx-request { opacity: .55; transition: opacity .15s; }
   </style>
   <script>
+  function pengunggah(jenis) {
+    return {
+      mengunggah: false,
+      galat: '',
+      async unggah(e) {
+        const root = this.$root;
+        if (root.dataset.r2 !== '1') return;            
+        const input = this.$refs.form.querySelector('input[type=file][name=berkas]');
+        const file = input && input.files[0];
+        if (!file) return;                               
+        e.preventDefault();
+        this.galat = '';
+        this.mengunggah = true;
+        try {
+          const fd = new FormData();
+          fd.append('jenis', jenis);
+          fd.append('nama', file.name);
+          fd.append('ukuran', file.size);
+          const token = this.$refs.form.querySelector('[name=csrfmiddlewaretoken]').value;
+          const r = await fetch(root.dataset.presign, { method: 'POST', body: fd, headers: { 'X-CSRFToken': token } });
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error || 'Gagal menyiapkan upload.');
+          const put = await fetch(j.url, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: file });
+          if (!put.ok) throw new Error('Upload ke penyimpanan gagal (' + put.status + ').');
+          this.$refs.kunci.value = j.kunci;
+          input.value = '';
+          this.mengunggah = false;
+          e.detail.issueRequest(true);
+        } catch (err) {
+          this.mengunggah = false;
+          this.galat = err.message || 'Upload gagal.';
+        }
+      },
+    };
+  }
+
   function arsipForm() {
     const tujuan = JSON.parse(document.getElementById('tujuan-map').textContent);
     const kategori = JSON.parse(document.getElementById('kategori-map').textContent);
     return {
+      ...pengunggah('arsip'),
       preview: '', kode: '', jumlah: '',
       opener: document.activeElement,
       close() { document.getElementById('modal-root').innerHTML = ''; this.opener?.focus(); },
@@ -257,38 +294,8 @@
   function suratForm() {
     const kategori = JSON.parse(document.getElementById('sk-kategori-map').textContent);
     return {
+      ...pengunggah('surat_keluar'),
       nomor: '',
-            mengunggah: false,
-      galat: '',
-      async unggah(e) {
-        const root = this.$root;
-        if (root.dataset.r2 !== '1') return;            
-        const input = this.$refs.form.querySelector('input[type=file][name=berkas]');
-        const file = input && input.files[0];
-        if (!file) return;                               
-        e.preventDefault();                              
-        this.galat = '';
-        this.mengunggah = true;
-        try {
-          const fd = new FormData();
-          fd.append('jenis', 'surat_keluar');
-          fd.append('nama', file.name);
-          fd.append('ukuran', file.size);
-          const token = this.$refs.form.querySelector('[name=csrfmiddlewaretoken]').value;
-          const r = await fetch(root.dataset.presign, { method: 'POST', body: fd, headers: { 'X-CSRFToken': token } });
-          const j = await r.json();
-          if (!r.ok) throw new Error(j.error || 'Gagal menyiapkan upload.');
-          const put = await fetch(j.url, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: file });
-          if (!put.ok) throw new Error('Upload ke penyimpanan gagal (' + put.status + ').');
-          this.$refs.kunci.value = j.kunci;              
-          input.value = '';                              
-          this.mengunggah = false;
-          e.detail.issueRequest(true);                   
-        } catch (err) {
-          this.mengunggah = false;
-          this.galat = err.message || 'Upload gagal.';
-        }
-      },
       opener: document.activeElement,
       close() { document.getElementById('modal-root').innerHTML = ''; this.opener?.focus(); },
       update() {
@@ -308,6 +315,7 @@
   function suratMasukForm() {
     const kategori = JSON.parse(document.getElementById('sm-kategori-map').textContent);
     return {
+      ...pengunggah('surat_masuk'),
       nomor: '',
       opener: document.activeElement,
       close() { document.getElementById('modal-root').innerHTML = ''; this.opener?.focus(); },
