@@ -230,38 +230,51 @@
     #tabel.htmx-request { opacity: .55; transition: opacity .15s; }
   </style>
   <script>
-  function pengunggah(jenis) {
+    function pengunggah(jenis) {
     return {
       mengunggah: false,
+      status: '',
       galat: '',
       async unggah(e) {
         const root = this.$root;
-        if (root.dataset.r2 !== '1') return;            
-        const input = this.$refs.form.querySelector('input[type=file][name=berkas]');
-        const file = input && input.files[0];
-        if (!file) return;                               
+        const r2 = root.dataset.r2 === '1';
+        const f = this.$refs.form;
+        const input = f.querySelector('input[type=file][name=berkas]');
+        let file = input && input.files[0];
+        if (!file) return;                                  // tidak ada file baru: simpan biasa
+        const maxBytes = (parseFloat(root.dataset.maxMb) || 10) * 1024 * 1024;
+        if (!r2 && file.size <= maxBytes) return;           // local + file kecil: upload biasa
         e.preventDefault();
         this.galat = '';
         this.mengunggah = true;
         try {
-          const fd = new FormData();
-          fd.append('jenis', jenis);
-          fd.append('nama', file.name);
-          fd.append('ukuran', file.size);
-          const f = this.$refs.form;
-          const kat = f.querySelector('[name=kategori]');
-          const unit = f.querySelector('[name=unit]');
-          if (kat) fd.append('kategori', kat.value);
-          if (unit) fd.append('unit', unit.value);
-          if (root.dataset.obj) fd.append('arsip', root.dataset.obj);
-          const token = this.$refs.form.querySelector('[name=csrfmiddlewaretoken]').value;
-          const r = await fetch(root.dataset.presign, { method: 'POST', body: fd, headers: { 'X-CSRFToken': token } });
-          const j = await r.json();
-          if (!r.ok) throw new Error(j.error || 'Gagal menyiapkan upload.');
-          const put = await fetch(j.url, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: file });
-          if (!put.ok) throw new Error('Upload ke penyimpanan gagal (' + put.status + ').');
-          this.$refs.kunci.value = j.kunci;
-          input.value = '';
+        if (file.size > maxBytes) {
+          throw new Error('File terlalu besar (maksimal ' + Math.round(maxBytes / 1048576) + ' MB).');
+        }
+          if (r2) {
+            this.status = 'Mengunggah berkas…';
+            const fd = new FormData();
+            fd.append('jenis', jenis);
+            fd.append('nama', file.name);
+            fd.append('ukuran', file.size);
+            const kat = f.querySelector('[name=kategori]');
+            const unit = f.querySelector('[name=unit]');
+            if (kat) fd.append('kategori', kat.value);
+            if (unit) fd.append('unit', unit.value);
+            if (root.dataset.obj) fd.append('arsip', root.dataset.obj);
+            const token = f.querySelector('[name=csrfmiddlewaretoken]').value;
+            const r = await fetch(root.dataset.presign, { method: 'POST', body: fd, headers: { 'X-CSRFToken': token } });
+            const j = await r.json();
+            if (!r.ok) throw new Error(j.error || 'Gagal menyiapkan upload.');
+            const put = await fetch(j.url, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: file });
+            if (!put.ok) throw new Error('Upload ke penyimpanan gagal (' + put.status + ').');
+            this.$refs.kunci.value = j.kunci;
+            input.value = '';
+          } else {
+            const dt = new DataTransfer();                  
+            dt.items.add(file);
+            input.files = dt.files;
+          }
           this.mengunggah = false;
           e.detail.issueRequest(true);
         } catch (err) {

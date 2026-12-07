@@ -1,6 +1,6 @@
 {{ kategori_map|json_script:"sk-kategori-map" }}
 
-<div x-data="suratForm()" data-r2="{{ pakai_r2|yesno:'1,0' }}" data-presign="{% url 'berkas_presign' %}"
+<div x-data="suratForm()" data-r2="{{ pakai_r2|yesno:'1,0' }}" data-presign="{% url 'berkas_presign' %}" data-max-mb="{{ max_mb }}"
      x-trap.noscroll="true" @keydown.escape.window="close()" @click.self="close()"
      x-init="$nextTick(() => $refs.form.querySelector('input:not([type=hidden]), select, textarea')?.focus())"
      role="dialog" aria-modal="true" aria-labelledby="modal-judul"
@@ -41,7 +41,7 @@
           {% else %}
           <p class="mt-1 text-xs text-slate-600">Opsional, format PDF maksimal {{ max_mb }} MB.</p>
           {% endif %}
-          <p x-show="mengunggah" x-cloak class="mt-1 text-xs text-blue-700">Mengunggah berkas…</p>
+          <p x-show="mengunggah" x-cloak x-text="status" class="mt-1 text-xs text-blue-700"></p>
           <p x-show="galat" x-cloak x-text="galat" role="alert" class="mt-1 text-xs text-red-700"></p>
         </div>
       </div>
