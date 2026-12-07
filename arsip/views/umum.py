@@ -1,4 +1,4 @@
-﻿from django.http import HttpResponse
+from django.http import HttpResponse
 from accounts.models import UnitKerja
 from datetime import date
 from functools import wraps
@@ -50,7 +50,7 @@ def _unit_tujuan(request, user):
 
 
 def _modal_pilih_unit(request, judul):
-    return render(request, "arsip/shared/_modal_pilih_unit.html", {
+    return render(request, "website/shared/_modal_pilih_unit.html", {
         "judul": judul, "url": request.path,
         "unit_list": UnitKerja.objects.order_by("singkatan"),
     })

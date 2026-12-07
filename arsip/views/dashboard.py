@@ -1,4 +1,4 @@
-﻿from django.http import HttpResponse
+from django.http import HttpResponse
 from accounts.models import UnitKerja
 from django.utils.formats import date_format
 from datetime import date

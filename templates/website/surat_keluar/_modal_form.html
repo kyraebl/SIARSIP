@@ -1,4 +1,4 @@
-﻿{{ kategori_map|json_script:"sk-kategori-map" }}
+{{ kategori_map|json_script:"sk-kategori-map" }}
 
 <div x-data="suratForm()" x-trap.noscroll="true" @keydown.escape.window="close()" @click.self="close()"
      x-init="$nextTick(() => $refs.form.querySelector('input:not([type=hidden]), select, textarea')?.focus())"
@@ -19,19 +19,19 @@
     <div class="flex-1 overflow-y-auto px-6 py-5">
       {% for e in form.non_field_errors %}<p role="alert" class="mb-3 text-sm text-red-700">{{ e }}</p>{% endfor %}
       <div class="grid gap-4 sm:grid-cols-6">
-        <div class="sm:col-span-3">{% include "arsip/shared/_field.html" with f=form.kategori %}</div>
-        <div class="sm:col-span-3">{% include "arsip/shared/_field.html" with f=form.sub_kode %}</div>
-        <div class="sm:col-span-2">{% include "arsip/shared/_field.html" with f=form.sifat %}</div>
-        <div class="sm:col-span-2">{% include "arsip/shared/_field.html" with f=form.kode_unit %}</div>
-        <div class="sm:col-span-2">{% include "arsip/shared/_field.html" with f=form.nomor_urut %}</div>
-        <div class="sm:col-span-3">{% include "arsip/shared/_field.html" with f=form.tanggal_surat %}</div>
-        <div class="sm:col-span-3">{% include "arsip/shared/_field.html" with f=form.tanggal_penerimaan %}</div>
-        <div class="sm:col-span-6">{% include "arsip/shared/_field.html" with f=form.isi_ringkas %}</div>
-        <div class="sm:col-span-6">{% include "arsip/shared/_field.html" with f=form.kepada %}</div>
-        <div class="sm:col-span-6">{% include "arsip/shared/_field.html" with f=form.tembusan %}</div>
-        <div class="sm:col-span-6">{% include "arsip/shared/_field.html" with f=form.keterangan %}</div>
+        <div class="sm:col-span-3">{% include "website/shared/_field.html" with f=form.kategori %}</div>
+        <div class="sm:col-span-3">{% include "website/shared/_field.html" with f=form.sub_kode %}</div>
+        <div class="sm:col-span-2">{% include "website/shared/_field.html" with f=form.sifat %}</div>
+        <div class="sm:col-span-2">{% include "website/shared/_field.html" with f=form.kode_unit %}</div>
+        <div class="sm:col-span-2">{% include "website/shared/_field.html" with f=form.nomor_urut %}</div>
+        <div class="sm:col-span-3">{% include "website/shared/_field.html" with f=form.tanggal_surat %}</div>
+        <div class="sm:col-span-3">{% include "website/shared/_field.html" with f=form.tanggal_penerimaan %}</div>
+        <div class="sm:col-span-6">{% include "website/shared/_field.html" with f=form.isi_ringkas %}</div>
+        <div class="sm:col-span-6">{% include "website/shared/_field.html" with f=form.kepada %}</div>
+        <div class="sm:col-span-6">{% include "website/shared/_field.html" with f=form.tembusan %}</div>
+        <div class="sm:col-span-6">{% include "website/shared/_field.html" with f=form.keterangan %}</div>
         <div class="sm:col-span-6">
-          {% include "arsip/shared/_field.html" with f=form.berkas %}
+          {% include "website/shared/_field.html" with f=form.berkas %}
           {% if form.instance.pk and form.instance.berkas %}
           <p class="mt-1 text-xs text-slate-600">Surat ini sudah punya berkas.
             <a href="{% url 'surat_keluar_berkas' form.instance.pk %}" target="_blank" rel="noopener" class="font-medium text-blue-700 hover:underline">Lihat</a>.

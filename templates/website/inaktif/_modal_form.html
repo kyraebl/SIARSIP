@@ -1,4 +1,4 @@
-﻿<div x-data="{ close() { document.getElementById('modal-root').innerHTML = '' } }" x-trap.noscroll="true"
+<div x-data="{ close() { document.getElementById('modal-root').innerHTML = '' } }" x-trap.noscroll="true"
      @keydown.escape.window="close()" @click.self="close()"
      role="dialog" aria-modal="true" aria-labelledby="modal-judul"
      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
@@ -16,15 +16,15 @@
     <div class="flex-1 overflow-y-auto px-6 py-5">
       {% for e in form.non_field_errors %}<p role="alert" class="mb-3 text-sm text-red-700">{{ e }}</p>{% endfor %}
       <div class="grid gap-4 sm:grid-cols-2">
-        {% include "arsip/shared/_field.html" with f=form.no_berkas %}
-        {% include "arsip/shared/_field.html" with f=form.no_urut %}
-        {% include "arsip/shared/_field.html" with f=form.kode %}
-        {% include "arsip/shared/_field.html" with f=form.tahun %}
-        <div class="sm:col-span-2">{% include "arsip/shared/_field.html" with f=form.indeks %}</div>
-        <div class="sm:col-span-2">{% include "arsip/shared/_field.html" with f=form.uraian %}</div>
-        {% include "arsip/shared/_field.html" with f=form.jumlah %}
-        {% include "arsip/shared/_field.html" with f=form.box %}
-        {% include "arsip/shared/_field.html" with f=form.keamanan %}
+        {% include "website/shared/_field.html" with f=form.no_berkas %}
+        {% include "website/shared/_field.html" with f=form.no_urut %}
+        {% include "website/shared/_field.html" with f=form.kode %}
+        {% include "website/shared/_field.html" with f=form.tahun %}
+        <div class="sm:col-span-2">{% include "website/shared/_field.html" with f=form.indeks %}</div>
+        <div class="sm:col-span-2">{% include "website/shared/_field.html" with f=form.uraian %}</div>
+        {% include "website/shared/_field.html" with f=form.jumlah %}
+        {% include "website/shared/_field.html" with f=form.box %}
+        {% include "website/shared/_field.html" with f=form.keamanan %}
         <fieldset>
           <legend class="mb-1.5 text-sm font-medium text-slate-700">Asli/Copy</legend>
           <div class="flex gap-3">
@@ -36,7 +36,7 @@
           </div>
           {% for e in form.keterangan.errors %}<p role="alert" class="mt-1 text-xs text-red-700">{{ e }}</p>{% endfor %}
         </fieldset>
-        <div class="sm:col-span-2">{% include "arsip/shared/_field.html" with f=form.lokasi_simpan %}</div>
+        <div class="sm:col-span-2">{% include "website/shared/_field.html" with f=form.lokasi_simpan %}</div>
       </div>
     </div>
 

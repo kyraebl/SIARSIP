@@ -311,6 +311,7 @@
   </div>
 
   <nav aria-label="Menu utama" class="flex-1 space-y-0.5 px-3 py-4">
+    {% with u=request.resolver_match.url_name %}
     {% if request.user.bisa_arsip %}
     <a href="{% url 'dashboard' %}"{% if u == 'dashboard' %} aria-current="page"{% endif %}
        class="flex h-10 items-center gap-3 rounded-lg px-3 text-sm {% if u == 'dashboard' %}bg-slate-100 font-semibold text-blue-900{% else %}font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}">
@@ -349,6 +350,7 @@
       Kelola Sistem
     </a>
     {% endif %}
+    {% endwith %}
   </nav>
 
   <div class="border-t border-slate-200 p-4">

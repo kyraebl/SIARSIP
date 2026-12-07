@@ -1,4 +1,4 @@
-﻿<div x-data="{ close() { document.getElementById('modal-root').innerHTML = '' } }"
+<div x-data="{ close() { document.getElementById('modal-root').innerHTML = '' } }"
      @keydown.escape.window="close()" @click.self="close()"
      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
   <form method="post" enctype="multipart/form-data" hx-post="{% url 'arsip_import' %}"
