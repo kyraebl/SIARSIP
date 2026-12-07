@@ -8,6 +8,7 @@ from django.db import models
 from accounts.models import UnitKerja
 from accounts.models import User
 from master.models import KodeTujuan, Kategori
+from .validators import validasi_pdf
 
 def generate_file_path(instance, filename):
     """
@@ -90,7 +91,7 @@ class Arsip(models.Model):
     jumlah = models.PositiveIntegerField(default=1)
     keterangan = models.CharField(max_length=10, choices=Keterangan.choices, default=Keterangan.ASLI)
     keamanan = models.CharField(max_length=10, choices=Keamanan.choices, default=Keamanan.TERBUKA)
-    berkas = models.FileField(upload_to=generate_file_path, null=True, blank=True)
+    berkas = models.FileField(upload_to=generate_file_path, null=True, blank=True, validators=[validasi_pdf])
     created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -235,7 +236,7 @@ class SuratKeluar(models.Model):
     kepada = models.TextField()
     tembusan = models.TextField(blank=True)
     keterangan = models.TextField("Ket", blank=True)
-    berkas = models.FileField(upload_to=path_surat_keluar, null=True, blank=True)
+    berkas = models.FileField(upload_to=path_surat_keluar, null=True, blank=True, validators=[validasi_pdf])
     created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -330,7 +331,7 @@ class SuratMasuk(models.Model):
     kepada = models.TextField(blank=True)
     tembusan = models.TextField(blank=True)
     keterangan = models.TextField("Ket", blank=True)
-    berkas = models.FileField(upload_to=path_surat_masuk, null=True, blank=True)
+    berkas = models.FileField(upload_to=path_surat_masuk, null=True, blank=True, validators=[validasi_pdf])
     created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
