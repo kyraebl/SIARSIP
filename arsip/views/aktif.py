@@ -1,4 +1,4 @@
-from django.http import HttpResponse, FileResponse, Http404
+﻿from django.http import HttpResponse, FileResponse, Http404
 from accounts.models import UnitKerja
 from django.conf import settings
 from django.utils.formats import date_format
@@ -119,8 +119,8 @@ def arsip_list(request):
         "units": UnitKerja.objects.order_by("id") if request.user.lihat_semua_bagian else [],
     }
     if request.headers.get("HX-Request"):
-        return render(request, "arsip/aktif/_tabel.html", ctx)
-    return render(request, "arsip/aktif/list.html", ctx)
+        return render(request, "website/aktif/_tabel.html", ctx)
+    return render(request, "website/aktif/list.html", ctx)
 
 
 @login_required
@@ -164,7 +164,7 @@ def arsip_form(request, pk=None):
         "pilih_unit": not user.unit_kerja and not obj,
         "unit": unit,
     }
-    return render(request, "arsip/aktif/_modal_form.html", ctx)
+    return render(request, "website/aktif/_modal_form.html", ctx)
 
 
 @login_required
@@ -224,18 +224,18 @@ def arsip_import(request):
         return HttpResponse(headers={"HX-Redirect": reverse("dashboard")})
 
     if request.method != "POST":
-        return render(request, "arsip/aktif/_modal_import.html", {
+        return render(request, "website/aktif/_modal_import.html", {
             "max_mb": settings.MAX_UPLOAD_MB, "unit": unit, "pilih_unit": not user.unit_kerja})
 
     form = ImportExcelForm(request.POST, request.FILES)
     if not form.is_valid():
-        return render(request, "arsip/aktif/_hasil_import.html", {"error": form.errors["file"][0]})
+        return render(request, "website/aktif/_hasil_import.html", {"error": form.errors["file"][0]})
 
     simpan = request.POST.get("simpan") == "1"
     try:
         hasil = proses_import(form.cleaned_data["file"], user, simpan=simpan, unit=unit)
     except ImportGagal as e:
-        return render(request, "arsip/aktif/_hasil_import.html", {"error": str(e)})
+        return render(request, "website/aktif/_hasil_import.html", {"error": str(e)})
     if simpan:
         catat(request, "import", "Arsip", "", f"{hasil['diimpor']} arsip ke bagian {unit.nama}")
-    return render(request, "arsip/aktif/_hasil_import.html", {"hasil": hasil, "simpan": simpan})
+    return render(request, "website/aktif/_hasil_import.html", {"hasil": hasil, "simpan": simpan})

@@ -1,4 +1,4 @@
-from datetime import date
+﻿from datetime import date
 
 from django.conf import settings
 from django.contrib import messages
@@ -73,8 +73,8 @@ def surat_keluar_list(request):
         "tahun_ini": date.today().year,
     }
     if request.headers.get("HX-Request"):
-        return render(request, "arsip/surat_keluar/_tabel.html", ctx)
-    return render(request, "arsip/surat_keluar/list.html", ctx)
+        return render(request, "website/surat_keluar/_tabel.html", ctx)
+    return render(request, "website/surat_keluar/list.html", ctx)
 
 
 @login_required
@@ -98,7 +98,7 @@ def surat_keluar_form(request, pk=None):
         messages.success(request, "Surat keluar berhasil disimpan.")
         return HttpResponse(headers={"HX-Refresh": "true"})
 
-    return render(request, "arsip/surat_keluar/_modal_form.html", {
+    return render(request, "website/surat_keluar/_modal_form.html", {
         "form": form,
         "judul": "Ubah Surat Keluar" if obj else "Tambah Surat Keluar",
         "max_mb": settings.MAX_UPLOAD_MB,

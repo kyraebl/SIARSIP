@@ -1,4 +1,4 @@
-from datetime import date
+﻿from datetime import date
 
 from django.conf import settings
 from django.contrib import messages
@@ -73,8 +73,8 @@ def surat_masuk_list(request):
         "tahun_ini": date.today().year,
     }
     if request.headers.get("HX-Request"):
-        return render(request, "arsip/surat_masuk/_tabel.html", ctx)
-    return render(request, "arsip/surat_masuk/list.html", ctx)
+        return render(request, "website/surat_masuk/_tabel.html", ctx)
+    return render(request, "website/surat_masuk/list.html", ctx)
 
 
 @login_required
@@ -98,7 +98,7 @@ def surat_masuk_form(request, pk=None):
         messages.success(request, "Surat masuk berhasil disimpan.")
         return HttpResponse(headers={"HX-Refresh": "true"})
 
-    return render(request, "arsip/surat_masuk/_modal_form.html", {
+    return render(request, "website/surat_masuk/_modal_form.html", {
         "form": form,
         "judul": "Ubah Surat Masuk" if obj else "Tambah Surat Masuk",
         "max_mb": settings.MAX_UPLOAD_MB,

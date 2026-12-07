@@ -1,4 +1,4 @@
-{{ kategori_map|json_script:"sm-kategori-map" }}
+﻿{{ kategori_map|json_script:"sm-kategori-map" }}
 
 <div x-data="suratMasukForm()" x-trap.noscroll="true" @keydown.escape.window="close()" @click.self="close()"
      x-init="$nextTick(() => $refs.form.querySelector('input:not([type=hidden]), select, textarea')?.focus())"
