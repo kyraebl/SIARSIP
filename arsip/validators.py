@@ -22,7 +22,8 @@ def cek_berkas_r2(kunci, folder):
     """Cek file yang diunggah langsung ke R2: nama, ukuran, dan header PDF. File tidak valid dihapus."""
     if not settings.USE_R2:
         raise ValidationError("Upload langsung tidak aktif.")
-    if not re.fullmatch(rf"{folder}/[0-9a-f]{{8}}-[\w\s().\-]{{1,45}}\.pdf", kunci):
+    if (not re.fullmatch(rf"{re.escape(folder)}/[\w\s().\-/]{{1,300}}\.pdf", kunci)
+            or ".." in kunci or "//" in kunci):
         raise ValidationError("Nama berkas tidak valid.")
 
     klien = default_storage.connection.meta.client

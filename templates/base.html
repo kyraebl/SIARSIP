@@ -248,6 +248,12 @@
           fd.append('jenis', jenis);
           fd.append('nama', file.name);
           fd.append('ukuran', file.size);
+          const f = this.$refs.form;
+          const kat = f.querySelector('[name=kategori]');
+          const unit = f.querySelector('[name=unit]');
+          if (kat) fd.append('kategori', kat.value);
+          if (unit) fd.append('unit', unit.value);
+          if (root.dataset.obj) fd.append('arsip', root.dataset.obj);
           const token = this.$refs.form.querySelector('[name=csrfmiddlewaretoken]').value;
           const r = await fetch(root.dataset.presign, { method: 'POST', body: fd, headers: { 'X-CSRFToken': token } });
           const j = await r.json();
