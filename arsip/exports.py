@@ -76,7 +76,7 @@ def _isi_sheet(ws, item):
                 ws.cell(r, 8, a.get_keamanan_display()).alignment = TENGAH
                 if gabungan:
                     ws.cell(r, 9, a.unit_kerja.singkatan).alignment = TENGAH
-                ws.row_dimensions[r].height = max(30, 15 * math.ceil(len(a.uraian) / 62))
+                ws.row_dimensions[r].height = max(30, 15 * sum(max(1, math.ceil(len(b) / 62)) for b in a.uraian.split("\n")))
                 r += 1
             ws.cell(mulai, 1, b["no"]).alignment = ATAS
             ws.cell(mulai, 3, b["kode"]).alignment = ATAS

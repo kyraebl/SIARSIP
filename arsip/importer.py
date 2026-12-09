@@ -99,6 +99,20 @@ def _keterangan(v):
     return None
 
 
+def _keterangan_inaktif(v):
+    """Khusus arsip inaktif: Asli, Copy, atau keduanya (Asli dan Copy)."""
+    s = _norm(v)
+    ada_asli = "asli" in s
+    ada_copy = any(k in s for k in ("copy", "copi", "salinan", "fotokopi"))
+    if not s or (ada_asli and not ada_copy):
+        return ArsipInaktif.Keterangan.ASLI
+    if ada_asli and ada_copy:
+        return ArsipInaktif.Keterangan.ASLI_COPY
+    if ada_copy:
+        return ArsipInaktif.Keterangan.COPY
+    return None
+
+
 def _keamanan(v):
     s = _norm(v)
     if not s:
@@ -321,6 +335,16 @@ WAJIB_INAKTIF = {"kode", "uraian", "tahun", "no_berkas", "no_urut"}
 SUB_HEADER = {"asli/copy", "box", "skkaad", "lokasi simpan"}
 
 
+def _sel(v):
+    """Teks sel untuk tampilan dan input koreksi. Angka bulat dari Excel (12.0) ditulis 12."""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return _teks(v)
+
+
+FIELD_KOREKSI = ("kode", "no_berkas", "no_urut", "tahun", "jumlah", "keterangan", "keamanan", "box")
+
+
 def _angka(v):
     if isinstance(v, float) and v.is_integer():
         v = int(v)
@@ -359,8 +383,12 @@ def _cari_header_inaktif(rows):
     return None, None, None
 
 
-def proses_import_inaktif(file, user, simpan=False, unit=None):
-    """Baca file Excel Daftar Arsip Inaktif. simpan=False hanya mengecek tanpa menyimpan."""
+def proses_import_inaktif(file, user, simpan=False, unit=None, koreksi=None):
+    """Baca file Excel Daftar Arsip Inaktif. simpan=False hanya mengecek tanpa menyimpan.
+
+    koreksi: {(nama tab, nomor baris): {field: nilai}} berisi perbaikan dari pengguna di tabel preview.
+    Nilai itu menimpa isi sel Excel sebelum baris dicek, jadi file aslinya tidak berubah."""
+    koreksi = koreksi or {}
     unit = unit or user.unit_kerja
     hasil = {"lembar": [], "dilewati": [], "total": 0, "siap": 0, "duplikat": 0,
              "galat": [], "diimpor": 0, "baris": []}
@@ -391,12 +419,26 @@ def proses_import_inaktif(file, user, simpan=False, unit=None):
             hasil["dilewati"].append(ws.title)
             continue
 
+        # Satu arsip bisa punya beberapa baris uraian dengan sel No. berkas, No. urut, dan Tahun
+        # digabung di Excel (hanya sel paling atas yang terisi). Baris lanjutan seperti itu
+        # digabung ke uraian baris induknya, dipisah baris baru.
+        kelompok = []
+        for n, row in enumerate(rows[mulai:], start=mulai + 1):
+            teks = _teks(_ambil(row, kol["uraian"]))
+            if not teks:
+                continue
+            lanjutan = kelompok and not any(
+                _teks(_ambil(row, kol[f])) for f in ("no_berkas", "no_urut", "tahun"))
+            if lanjutan:
+                kelompok[-1][2].append(teks)
+                kelompok[-1][3] = n
+            else:
+                kelompok.append([n, row, [teks], n])
+
         jumlah_baris = 0
         kode_lalu = indeks_lalu = ""
-        for n, row in enumerate(rows[mulai:], start=mulai + 1):
-            uraian = _teks(_ambil(row, kol["uraian"]))
-            if not uraian:
-                continue
+        for n, row, bagian_uraian, n_akhir in kelompok:
+            uraian = "\n".join(bagian_uraian)
             jumlah_baris += 1
             hasil["total"] += 1
             if hasil["total"] > MAKS_BARIS:
@@ -409,17 +451,30 @@ def proses_import_inaktif(file, user, simpan=False, unit=None):
             indeks = _teks(_ambil(row, kol.get("indeks"))) or indeks_lalu
             indeks_lalu = indeks
 
-            item = {"lembar": ws.title, "baris": n, "kode": kode, "uraian": uraian,
-                    "tahun": _teks(_ambil(row, kol["tahun"])),
-                    "jumlah": _teks(_ambil(row, kol.get("jumlah"))),
-                    "keterangan": _teks(_ambil(row, kol.get("keterangan"))),
-                    "box": _teks(_ambil(row, kol.get("box")))}
+            # Nilai asal dari Excel, lalu ditimpa koreksi pengguna (hanya yang benar-benar beda).
+            nilai = {"kode": kode, "no_berkas": _ambil(row, kol["no_berkas"]),
+                     "no_urut": _ambil(row, kol["no_urut"]), "tahun": _ambil(row, kol["tahun"]),
+                     "jumlah": _ambil(row, kol.get("jumlah")), "keterangan": _ambil(row, kol.get("keterangan")),
+                     "keamanan": _ambil(row, kol.get("keamanan")), "box": _ambil(row, kol.get("box"))}
+            diubah = {}
+            for f, v in koreksi.get((ws.title, n), {}).items():
+                if f in nilai and _teks(v) != _sel(nilai[f]):
+                    nilai[f] = _teks(v).upper().replace(" ", "") if f == "kode" else _teks(v)
+                    diubah[f] = nilai[f]
+            kode = nilai["kode"]
 
-            no_berkas = _angka(_ambil(row, kol["no_berkas"]))
-            no_urut = _angka(_ambil(row, kol["no_urut"]))
-            tahun = _tahun_inaktif(_ambil(row, kol["tahun"]))
-            ket = _keterangan(_ambil(row, kol.get("keterangan")))
-            kea = _keamanan(_ambil(row, kol.get("keamanan")))
+            item = {"lembar": ws.title, "baris": n, "baris_str": str(n), "gabung": len(bagian_uraian), "baris_akhir": n_akhir,
+                    "kode": kode, "uraian": uraian,
+                    "no_berkas": _sel(nilai["no_berkas"]), "no_urut": _sel(nilai["no_urut"]),
+                    "tahun": _sel(nilai["tahun"]), "jumlah": _sel(nilai["jumlah"]),
+                    "keterangan": _sel(nilai["keterangan"]), "keamanan": _sel(nilai["keamanan"]),
+                    "box": _sel(nilai["box"]), "koreksi": diubah}
+
+            no_berkas = _angka(nilai["no_berkas"])
+            no_urut = _angka(nilai["no_urut"])
+            tahun = _tahun_inaktif(nilai["tahun"])
+            ket = _keterangan_inaktif(nilai["keterangan"])
+            kea = _keamanan(nilai["keamanan"])
             box = item["box"]
             lokasi = _teks(_ambil(row, kol.get("lokasi")))
 
@@ -430,7 +485,7 @@ def proses_import_inaktif(file, user, simpan=False, unit=None):
             elif tahun is None:
                 selesai(item, "galat", "Tahun kosong atau formatnya tidak terbaca.")
             elif ket is None:
-                selesai(item, "galat", "Kolom Asli/Copy harus Asli atau Copy.")
+                selesai(item, "galat", "Kolom Asli/Copy harus Asli, Copy, atau Asli dan Copy.")
             elif kea is None:
                 selesai(item, "galat", "SKKAAD harus Biasa/Umum/Terbuka, Terbatas, atau Rahasia.")
             elif len(kode) > 20 or len(indeks) > 150 or len(box) > 20 or len(lokasi) > 200:
@@ -443,7 +498,7 @@ def proses_import_inaktif(file, user, simpan=False, unit=None):
                 ada.add(k)
                 baru.append(ArsipInaktif(
                     unit_kerja=unit, no_berkas=no_berkas, no_urut=no_urut, kode=kode, indeks=indeks,
-                    uraian=uraian, tahun=tahun, jumlah=_jumlah(_ambil(row, kol.get("jumlah"))),
+                    uraian=uraian, tahun=tahun, jumlah=_jumlah(nilai["jumlah"]),
                     keterangan=ket, box=box, keamanan=kea, lokasi_simpan=lokasi))
                 selesai(item, "siap")
 

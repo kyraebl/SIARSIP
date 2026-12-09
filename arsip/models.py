@@ -172,6 +172,11 @@ class Arsip(models.Model):
         return self.uraian[:80]
 
 class ArsipInaktif(models.Model):
+    class Keterangan(models.TextChoices):
+        ASLI = "asli", "Asli"
+        COPY = "copy", "Copy"
+        ASLI_COPY = "asli_copy", "Asli dan Copy"
+
     unit_kerja = models.ForeignKey(UnitKerja, on_delete=models.PROTECT, related_name="arsip_inaktif")
     no_berkas = models.PositiveBigIntegerField()
     no_urut = models.PositiveBigIntegerField()
@@ -180,7 +185,7 @@ class ArsipInaktif(models.Model):
     uraian = models.TextField("Uraian masalah/kegiatan")
     tahun = models.PositiveSmallIntegerField()
     jumlah = models.PositiveIntegerField(default=1)
-    keterangan = models.CharField(max_length=10, choices=Arsip.Keterangan.choices, default=Arsip.Keterangan.ASLI)
+    keterangan = models.CharField(max_length=10, choices=Keterangan.choices, default=Keterangan.ASLI)
     box = models.CharField(max_length=20, blank=True)
     keamanan = models.CharField("SKKAAD", max_length=10, choices=Arsip.Keamanan.choices, default=Arsip.Keamanan.TERBUKA)
     lokasi_simpan = models.CharField(max_length=200, blank=True)

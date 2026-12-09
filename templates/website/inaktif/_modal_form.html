@@ -27,7 +27,7 @@
         {% include "website/shared/_field.html" with f=form.keamanan %}
         <fieldset>
           <legend class="mb-1.5 text-sm font-medium text-slate-700">Asli/Copy</legend>
-          <div class="flex gap-3">
+          <div class="flex flex-wrap gap-3">
             {% for r in form.keterangan %}
             <label class="flex flex-1 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-300">
               {{ r.tag }} {{ r.choice_label }}
