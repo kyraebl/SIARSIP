@@ -91,6 +91,12 @@
         {% endfor %}
       </select>
     </div>
+    <div>
+      <label for="f-per" class="lbl">Tampilkan</label>
+      <select id="f-per" name="per" class="field !h-10 !w-28">
+        {% for n in per_opsi %}<option value="{{ n }}"{% if per == n %} selected{% endif %}>{{ n }} data</option>{% endfor %}
+      </select>
+    </div>
     <button type="submit" class="sr-only" tabindex="-1">Cari</button>
   </form>
 </div>

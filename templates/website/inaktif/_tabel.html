@@ -1,5 +1,5 @@
 <div class="mb-2 text-xs text-slate-800">
-  <p role="status"><span class="font-semibold tabular-nums text-slate-900">{{ jumlah }}</span> arsip ditampilkan</p>
+  <p role="status">Menampilkan <span class="font-semibold tabular-nums text-slate-900">{{ halaman.start_index }}-{{ halaman.end_index }}</span> dari <span class="font-semibold tabular-nums text-slate-900">{{ jumlah }}</span> arsip</p>
 </div>
 
 <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -70,3 +70,26 @@
     </tbody>
   </table>
 </div>
+
+{% if halaman.paginator.num_pages > 1 %}
+<nav aria-label="Halaman daftar arsip inaktif" class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+  <p class="text-xs text-slate-800">Halaman <span class="font-semibold tabular-nums">{{ halaman.number }}</span> dari <span class="tabular-nums">{{ halaman.paginator.num_pages }}</span></p>
+  <div class="flex flex-wrap items-center gap-1">
+    {% if halaman.has_previous %}
+    <button type="button" hx-get="{% url 'arsip_inaktif_list' %}" hx-vals='{"page": {{ halaman.previous_page_number }}}' hx-include="#filter-inaktif" hx-target="#tabel" hx-swap="innerHTML show:window:top"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">Sebelumnya</button>
+    {% endif %}
+    {% for p in rentang %}
+      {% if p == elipsis %}<span class="px-2 text-slate-500" aria-hidden="true">…</span>
+      {% elif p == halaman.number %}<span aria-current="page" class="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold tabular-nums text-white">{{ p }}</span>
+      {% else %}<button type="button" hx-get="{% url 'arsip_inaktif_list' %}" hx-vals='{"page": {{ p }}}' hx-include="#filter-inaktif" hx-target="#tabel" hx-swap="innerHTML show:window:top"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 tabular-nums text-slate-700 hover:bg-slate-50" aria-label="Halaman {{ p }}">{{ p }}</button>
+      {% endif %}
+    {% endfor %}
+    {% if halaman.has_next %}
+    <button type="button" hx-get="{% url 'arsip_inaktif_list' %}" hx-vals='{"page": {{ halaman.next_page_number }}}' hx-include="#filter-inaktif" hx-target="#tabel" hx-swap="innerHTML show:window:top"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">Berikutnya</button>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

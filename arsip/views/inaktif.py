@@ -3,6 +3,7 @@ from accounts.models import UnitKerja
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,6 +15,9 @@ from ..models import ArsipInaktif
 from ..forms import ArsipInaktifForm, ImportExcelForm
 from ..importer import FIELD_KOREKSI, ImportGagal, baca_koreksi, proses_import_inaktif
 from .umum import _bagian, _kirim_file, _modal_pilih_unit, _unit_tujuan, akses_arsip, bukan_atasan
+
+PER_HALAMAN = (10, 25, 50, 100)
+
 
 def _inaktif_saring(request):
     """Arsip inaktif sesuai wewenang dan filter (bagian untuk admin, tahun, kata kunci)."""
@@ -35,8 +39,15 @@ def _inaktif_saring(request):
 def arsip_inaktif_list(request):
     dasar, qs, q, tahun, bagian = _inaktif_saring(request)
     admin = request.user.lihat_semua_bagian
+    per = request.GET.get("per", "")
+    per = int(per) if per.isdigit() and int(per) in PER_HALAMAN else 25
+    pager = Paginator(qs, per)
+    halaman = pager.get_page(request.GET.get("page"))
     ctx = {
-        "daftar": qs, "jumlah": qs.count(), "q": q, "tahun": tahun, "bagian": bagian,
+        "daftar": halaman, "halaman": halaman, "jumlah": pager.count, "per": per, "per_opsi": PER_HALAMAN,
+        "rentang": list(pager.get_elided_page_range(halaman.number, on_each_side=1, on_ends=1)),
+        "elipsis": Paginator.ELLIPSIS,
+        "q": q, "tahun": tahun, "bagian": bagian,
         "tahun_list": dasar.order_by("-tahun").values_list("tahun", flat=True).distinct(),
         "tampil_bagian": admin and bagian == "semua",
         "units": UnitKerja.objects.order_by("id") if admin else [],
