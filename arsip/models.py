@@ -71,6 +71,7 @@ class Arsip(models.Model):
     class Keterangan(models.TextChoices):
         ASLI = "asli", "Asli"
         COPY = "copy", "Copy"
+        ASLI_COPY = "asli_copy", "Asli dan Copy"
 
     class Keamanan(models.TextChoices):
         TERBUKA = "terbuka", "Biasa/Umum/Terbuka"

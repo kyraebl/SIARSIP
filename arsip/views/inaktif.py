@@ -12,7 +12,7 @@ from arsip.audit import catat
 from ..exports import buat_excel_inaktif, buat_pdf_inaktif
 from ..models import ArsipInaktif
 from ..forms import ArsipInaktifForm, ImportExcelForm
-from ..importer import FIELD_KOREKSI, ImportGagal, MAKS_BARIS, proses_import_inaktif
+from ..importer import FIELD_KOREKSI, ImportGagal, baca_koreksi, proses_import_inaktif
 from .umum import _bagian, _kirim_file, _modal_pilih_unit, _unit_tujuan, akses_arsip, bukan_atasan
 
 def _inaktif_saring(request):
@@ -88,22 +88,6 @@ def arsip_inaktif_hapus(request, pk):
     return redirect("arsip_inaktif_list")
 
 
-def _baca_koreksi(post):
-    """Ambil perbaikan dari tabel preview. Nama input: fix|<tab>|<baris>|<field>."""
-    hasil = {}
-    for nama, nilai in post.items():
-        if not nama.startswith("fix|"):
-            continue
-        bagian = nama.split("|")
-        if len(bagian) < 4 or not bagian[-2].isdigit() or bagian[-1] not in FIELD_KOREKSI:
-            continue
-        if len(hasil) > MAKS_BARIS:
-            break
-        tab = "|".join(bagian[1:-2])
-        hasil.setdefault((tab, int(bagian[-2])), {})[bagian[-1]] = nilai[:200]
-    return hasil
-
-
 @login_required
 @akses_arsip
 @bukan_atasan
@@ -128,7 +112,7 @@ def arsip_inaktif_import(request):
     simpan = request.POST.get("simpan") == "1"
     try:
         hasil = proses_import_inaktif(form.cleaned_data["file"], user, simpan=simpan, unit=unit,
-                                      koreksi=_baca_koreksi(request.POST))
+                                      koreksi=baca_koreksi(request.POST, FIELD_KOREKSI))
     except ImportGagal as e:
         return render(request, "website/inaktif/_hasil_import.html", {"error": str(e)})
     if simpan:

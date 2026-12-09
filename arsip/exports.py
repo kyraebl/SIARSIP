@@ -178,7 +178,7 @@ def buat_excel_inaktif(lembar):
                 c = ws.cell(r, k, v)
                 c.border = KOTAK
                 c.alignment = KIRI if k in (4, 5, 11) else TENGAH
-            ws.row_dimensions[r].height = max(30, 15 * math.ceil(len(a.uraian) / 62))
+            ws.row_dimensions[r].height = max(30, 15 * sum(max(1, math.ceil(len(b) / 62)) for b in a.uraian.split("\n")))
             r += 1
 
         ws.page_setup.orientation = "landscape"

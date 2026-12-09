@@ -40,7 +40,7 @@
             {% if forloop.first %}
             <td rowspan="{{ b.baris|length }}" class="td whitespace-nowrap bg-white text-center align-top font-semibold text-blue-700">{{ b.kode }}</td>
             {% endif %}
-            <td class="td min-w-[14rem] max-w-sm text-slate-800">{{ a.uraian }}</td>
+            <td class="td min-w-[14rem] max-w-sm whitespace-pre-line text-slate-800">{{ a.uraian }}</td>
             <td class="td whitespace-nowrap text-center">{{ a.tanggal|date:"d M Y" }}</td>
             <td class="td whitespace-nowrap text-center">{{ a.jumlah_tampil }}</td>
             <td class="td text-center">{{ a.get_keterangan_display }}</td>

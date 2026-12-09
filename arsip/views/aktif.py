@@ -12,7 +12,7 @@ from master.models import Kategori, KodeTujuan, Pengesah
 from ..exports import BULAN, buat_excel, buat_pdf, label_periode
 from ..models import Arsip
 from ..forms import ArsipForm, ImportExcelForm
-from ..importer import ImportGagal, proses_import
+from ..importer import FIELD_KOREKSI_AKTIF, ImportGagal, baca_koreksi, proses_import
 from ..audit import catat
 from .umum import URUTAN, _bagian, _bulan_berikut, _filter_periode, _kirim_file, _modal_pilih_unit, _periode, _unit_tujuan, akses_arsip, bukan_atasan, susun_tabel
 
@@ -234,7 +234,8 @@ def arsip_import(request):
 
     simpan = request.POST.get("simpan") == "1"
     try:
-        hasil = proses_import(form.cleaned_data["file"], user, simpan=simpan, unit=unit)
+        hasil = proses_import(form.cleaned_data["file"], user, simpan=simpan, unit=unit,
+                              koreksi=baca_koreksi(request.POST, FIELD_KOREKSI_AKTIF))
     except ImportGagal as e:
         return render(request, "website/aktif/_hasil_import.html", {"error": str(e)})
     if simpan:

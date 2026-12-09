@@ -90,27 +90,26 @@ def _jumlah(v):
     return max(int(m.group()), 1) if m else 1
 
 
-def _keterangan(v):
-    s = _norm(v)
-    if not s or s.startswith("asli"):
-        return Arsip.Keterangan.ASLI
-    if s.startswith(("copy", "copi", "salinan", "fotokopi")):
-        return Arsip.Keterangan.COPY
-    return None
-
-
-def _keterangan_inaktif(v):
-    """Khusus arsip inaktif: Asli, Copy, atau keduanya (Asli dan Copy)."""
+def _bentuk_keterangan(v, pilihan):
+    """Asli, Copy, atau keduanya. Kosong dianggap Asli. Teks lain tidak dikenali (None)."""
     s = _norm(v)
     ada_asli = "asli" in s
     ada_copy = any(k in s for k in ("copy", "copi", "salinan", "fotokopi"))
     if not s or (ada_asli and not ada_copy):
-        return ArsipInaktif.Keterangan.ASLI
+        return pilihan.ASLI
     if ada_asli and ada_copy:
-        return ArsipInaktif.Keterangan.ASLI_COPY
+        return pilihan.ASLI_COPY
     if ada_copy:
-        return ArsipInaktif.Keterangan.COPY
+        return pilihan.COPY
     return None
+
+
+def _keterangan(v):
+    return _bentuk_keterangan(v, Arsip.Keterangan)
+
+
+def _keterangan_inaktif(v):
+    return _bentuk_keterangan(v, ArsipInaktif.Keterangan)
 
 
 def _keamanan(v):
@@ -149,13 +148,16 @@ def _cari_header(rows):
     return None, None
 
 
-def proses_import(file, user, simpan=False, unit=None):
-    """Baca file Excel Daftar Isi Berkas. simpan=False hanya mengecek tanpa menyimpan."""
+def proses_import(file, user, simpan=False, unit=None, koreksi=None):
+    """Baca file Excel Daftar Isi Berkas. simpan=False hanya mengecek tanpa menyimpan.
+
+    koreksi: {(nama tab, nomor baris): {field: nilai}} berisi perbaikan dari pengguna di tabel preview."""
+    koreksi = koreksi or {}
     unit = unit or user.unit_kerja
     bebas = unit.uraian_bebas
     hasil = {"lembar": [], "dilewati": [], "total": 0, "siap": 0,
              "duplikat": 0, "galat": [], "belum_nomor": 0, "diimpor": 0,
-             "baris": []}
+             "baris": [], "bebas": bebas}
 
     try:
         wb = load_workbook(file, data_only=True)
@@ -196,29 +198,64 @@ def proses_import(file, user, simpan=False, unit=None):
             hasil["dilewati"].append(ws.title)
             continue
 
+        # Satu arsip bisa punya beberapa baris uraian dengan sel tanggal, jumlah, keterangan, dan
+        # keamanan digabung di Excel (hanya sel paling atas yang terisi). Baris lanjutan seperti itu
+        # digabung ke uraian baris induknya, dipisah baris baru.
+        kelompok = []
+        for n, row in enumerate(rows[idx + 1:], start=idx + 2):
+            teks = _teks(_ambil(row, kol.get("uraian")))
+            if not teks:
+                continue
+            lanjutan = kelompok and not any(
+                _teks(_ambil(row, kol.get(f))) for f in ("tanggal", "jumlah", "keterangan", "keamanan"))
+            if lanjutan:
+                kelompok[-1][2].append(teks)
+                kelompok[-1][3] = n
+            else:
+                kelompok.append([n, row, [teks], n])
+
         jumlah_baris = 0
         kode_terakhir = ""
-        for n, row in enumerate(rows[idx + 1:], start=idx + 2):
-            uraian = _teks(_ambil(row, kol.get("uraian")))
-            if not uraian:
-                continue
+        for n, row, bagian_uraian, n_akhir in kelompok:
+            uraian = "\n".join(bagian_uraian)
             jumlah_baris += 1
             hasil["total"] += 1
             if hasil["total"] > MAKS_BARIS:
                 raise ImportGagal(f"Terlalu banyak baris (maksimal {MAKS_BARIS} per file). Pecah file-nya dulu.")
 
+            # Nilai asal dari Excel, lalu ditimpa koreksi pengguna (hanya yang benar-benar beda).
+            fix = koreksi.get((ws.title, n), {})
+            diubah = {}
+
+            def pakai(nama, tampil, asli):
+                v = fix.get(nama)
+                if v is not None and _teks(v) != tampil:
+                    diubah[nama] = v.replace("\r\n", "\n").strip() if nama == "uraian" else _teks(v)
+                    return diubah[nama]
+                return asli
+
+            uraian = pakai("uraian", _teks(uraian), uraian)
             raw_tgl = _ambil(row, kol.get("tanggal"))
+            raw_tgl = pakai("tanggal", _tampil_tanggal(raw_tgl), raw_tgl)
+            raw_jml = _ambil(row, kol.get("jumlah"))
+            raw_jml = pakai("jumlah", _sel(raw_jml), raw_jml)
+            raw_ket = _ambil(row, kol.get("keterangan"))
+            raw_ket = pakai("keterangan", _sel(raw_ket), raw_ket)
+            raw_kea = _ambil(row, kol.get("keamanan"))
+            raw_kea = pakai("keamanan", _sel(raw_kea), raw_kea)
+            uraian_t = _teks(uraian)
+
             item = {
-                "lembar": ws.title, "baris": n, "uraian": uraian,
-                "tanggal": _tampil_tanggal(raw_tgl),
-                "jumlah": _teks(_ambil(row, kol.get("jumlah"))),
-                "keterangan": _teks(_ambil(row, kol.get("keterangan"))),
-                "keamanan": _teks(_ambil(row, kol.get("keamanan"))),
+                "lembar": ws.title, "baris": n, "baris_str": str(n), "gabung": len(bagian_uraian),
+                "baris_akhir": n_akhir, "uraian": uraian,
+                "tanggal": _tampil_tanggal(raw_tgl), "jumlah": _sel(raw_jml),
+                "keterangan": _sel(raw_ket), "keamanan": _sel(raw_kea), "koreksi": diubah,
             }
 
             if bebas:
-                item["kode"] = _teks(_ambil(row, kol.get("kode"))) or kode_terakhir
-                kode_terakhir = item["kode"]
+                kode_asal = _teks(_ambil(row, kol.get("kode"))) or kode_terakhir
+                kode_terakhir = kode_asal
+                item["kode"] = pakai("kode", kode_asal, kode_asal)
                 mk = POLA_KODE.match(item["kode"])
                 if not mk:
                     selesai(item, "galat", "Kode klasifikasi harus berbentuk seperti KU 03.", ["kode"])
@@ -231,11 +268,11 @@ def proses_import(file, user, simpan=False, unit=None):
                 if not tgl:
                     selesai(item, "galat", "Tanggal kosong atau formatnya tidak terbaca.", ["tanggal"])
                     continue
-                ket = _keterangan(_ambil(row, kol.get("keterangan")))
+                ket = _keterangan(raw_ket)
                 if ket is None:
-                    selesai(item, "galat", "Kolom Keterangan harus Asli atau Copy.", ["keterangan"])
+                    selesai(item, "galat", "Kolom Keterangan harus Asli, Copy, atau Asli dan Copy.", ["keterangan"])
                     continue
-                kea = _keamanan(_ambil(row, kol.get("keamanan")))
+                kea = _keamanan(raw_kea)
                 if kea is None:
                     selesai(item, "galat", "Klasifikasi keamanan harus Biasa/Umum/Terbuka, Terbatas, atau Rahasia.", ["keamanan"])
                     continue
@@ -247,7 +284,7 @@ def proses_import(file, user, simpan=False, unit=None):
                 a = Arsip(
                     unit_kerja=unit, kode_tujuan=None, kategori=kat, sub_kode=mk["sub"],
                     nomor_surat="", perihal=uraian, tanggal=tgl,
-                    jumlah=_jumlah(_ambil(row, kol.get("jumlah"))),
+                    jumlah=_jumlah(raw_jml),
                     keterangan=ket, keamanan=kea, created_by=user,
                 )
                 a.uraian = a.rangkai_uraian()
@@ -256,11 +293,11 @@ def proses_import(file, user, simpan=False, unit=None):
                 continue
 
             belum = False
-            m = POLA_URAIAN.match(uraian)
+            m = POLA_URAIAN.match(uraian_t)
             if m and POLA_NOMOR_KOSONG.match(m["nomor"]):
                 belum = True
             if not m:
-                m = POLA_BELUM_NOMOR.match(uraian)
+                m = POLA_BELUM_NOMOR.match(uraian_t)
                 belum = bool(m)
             if not m:
                 selesai(item, "galat", "Format uraian tidak dikenali. Harus berbentuk: Surat ... Nomor: KODE-Tujuan/Nomor Hal ...", ["uraian"])
@@ -278,11 +315,11 @@ def proses_import(file, user, simpan=False, unit=None):
             if not tgl:
                 selesai(item, "galat", "Tanggal kosong atau formatnya tidak terbaca.", ["tanggal"])
                 continue
-            ket = _keterangan(_ambil(row, kol.get("keterangan")))
+            ket = _keterangan(raw_ket)
             if ket is None:
-                selesai(item, "galat", "Kolom Keterangan harus Asli atau Copy.", ["keterangan"])
+                selesai(item, "galat", "Kolom Keterangan harus Asli, Copy, atau Asli dan Copy.", ["keterangan"])
                 continue
-            kea = _keamanan(_ambil(row, kol.get("keamanan")))
+            kea = _keamanan(raw_kea)
             if kea is None:
                 selesai(item, "galat", "Klasifikasi keamanan harus Biasa/Umum/Terbuka, Terbatas, atau Rahasia.", ["keamanan"])
                 continue
@@ -308,7 +345,7 @@ def proses_import(file, user, simpan=False, unit=None):
             a = Arsip(
                 unit_kerja=unit, kode_tujuan=tuj, kategori=kat, sub_kode=sub,
                 nomor_surat=nomor, perihal=perihal, tanggal=tgl,
-                jumlah=_jumlah(_ambil(row, kol.get("jumlah"))),
+                jumlah=_jumlah(raw_jml),
                 keterangan=ket, keamanan=kea, created_by=user,
             )
             a.uraian = a.rangkai_uraian()
@@ -343,6 +380,23 @@ def _sel(v):
 
 
 FIELD_KOREKSI = ("kode", "no_berkas", "no_urut", "tahun", "jumlah", "keterangan", "keamanan", "box")
+FIELD_KOREKSI_AKTIF = ("kode", "uraian", "tanggal", "jumlah", "keterangan", "keamanan")
+
+
+def baca_koreksi(post, field_boleh):
+    """Ambil perbaikan dari tabel preview. Nama input: fix|<tab>|<baris>|<field>."""
+    hasil = {}
+    for nama, nilai in post.items():
+        if not nama.startswith("fix|"):
+            continue
+        bagian = nama.split("|")
+        if len(bagian) < 4 or not bagian[-2].isdigit() or bagian[-1] not in field_boleh:
+            continue
+        if len(hasil) > MAKS_BARIS:
+            break
+        tab = "|".join(bagian[1:-2])
+        hasil.setdefault((tab, int(bagian[-2])), {})[bagian[-1]] = nilai[:1000 if bagian[-1] == "uraian" else 200]
+    return hasil
 
 
 def _angka(v):

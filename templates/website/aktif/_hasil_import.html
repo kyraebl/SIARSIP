@@ -56,7 +56,7 @@
       </div>
     </div>
     <p class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-      <span><span class="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-red-200 align-middle"></span>Merah: format salah, tidak diimpor</span>
+      <span><span class="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-red-200 align-middle"></span>Merah: salah, isi langsung di kolomnya lalu klik Cek ulang</span>
       <span><span class="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-amber-200 align-middle"></span>Kuning: nomor surat belum keluar, tetap diimpor dan dilengkapi nanti</span>
       <span><span class="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-slate-200 align-middle"></span>Abu-abu: sudah ada di sistem</span>
     </p>
@@ -79,37 +79,62 @@
           <tr data-s="{{ b.status }}"
               x-show="f === 'semua' || (f === 'cek' && ($el.dataset.s === 'galat' || $el.dataset.s === 'belum')) || (f === 'siap' && ($el.dataset.s === 'siap' || $el.dataset.s === 'belum'))"
               class="{% if b.status == 'galat' %}bg-red-50{% elif b.status == 'belum' %}bg-amber-50{% elif b.status == 'duplikat' %}bg-slate-50 text-slate-400{% endif %}">
-            <td class="whitespace-nowrap px-3 py-2 text-slate-500">{{ b.lembar }} / {{ b.baris }}</td>
+            <td class="whitespace-nowrap px-3 py-2 text-slate-500">{{ b.lembar }} / {{ b.baris }}{% if b.gabung > 1 %}-{{ b.baris_akhir }}{% endif %}</td>
+            {% if b.status == 'galat' %}
+            {% with p="fix|"|add:b.lembar|add:"|"|add:b.baris_str|add:"|" %}
+            <td class="px-3 py-2">{% if hasil.bebas %}<input name="{{ p }}kode" value="{{ b.kode }}" aria-label="Kode baris {{ b.baris }}" class="w-24 rounded border border-red-300 bg-white px-2 py-1">{% else %}{{ b.kode|default:"-" }}{% endif %}</td>
+            <td class="min-w-[18rem] px-3 py-2">
+              <textarea name="{{ p }}uraian" rows="3" aria-label="Uraian baris {{ b.baris }}" class="w-full rounded border border-red-300 bg-white px-2 py-1">{{ b.uraian }}</textarea>
+              {% if b.gabung > 1 %}<span class="mt-1 block text-[11px] font-medium text-blue-600">Digabung dari {{ b.gabung }} baris</span>{% endif %}
+            </td>
+            <td class="px-3 py-2"><input name="{{ p }}tanggal" value="{{ b.tanggal }}" placeholder="dd/mm/yyyy" aria-label="Tanggal baris {{ b.baris }}" class="w-28 rounded border border-red-300 bg-white px-2 py-1"></td>
+            <td class="px-3 py-2"><input name="{{ p }}jumlah" value="{{ b.jumlah }}" inputmode="numeric" aria-label="Jumlah baris {{ b.baris }}" class="w-16 rounded border border-red-300 bg-white px-2 py-1"></td>
+            <td class="px-3 py-2"><input name="{{ p }}keterangan" value="{{ b.keterangan }}" list="opsi-ket" aria-label="Keterangan baris {{ b.baris }}" class="w-28 rounded border border-red-300 bg-white px-2 py-1"></td>
+            <td class="px-3 py-2"><input name="{{ p }}keamanan" value="{{ b.keamanan }}" list="opsi-kea" aria-label="Keamanan baris {{ b.baris }}" class="w-24 rounded border border-red-300 bg-white px-2 py-1"></td>
+            {% endwith %}
+            {% else %}
             <td class="whitespace-nowrap px-3 py-2 {% if 'kode' in b.kolom %}bg-red-200 font-medium text-red-800{% endif %}">{{ b.kode|default:"-" }}</td>
-            <td class="min-w-[18rem] px-3 py-2 {% if 'uraian' in b.kolom %}{% if b.status == 'galat' %}bg-red-200 font-medium text-red-800{% else %}bg-amber-200 font-medium text-amber-900{% endif %}{% endif %}">{{ b.uraian }}</td>
-            <td class="whitespace-nowrap px-3 py-2 {% if 'tanggal' in b.kolom %}bg-red-200 font-medium text-red-800{% endif %}">{{ b.tanggal|default:"(kosong)" }}</td>
+            <td class="min-w-[18rem] whitespace-pre-line px-3 py-2 {% if 'uraian' in b.kolom %}bg-amber-200 font-medium text-amber-900{% endif %}">{{ b.uraian }}{% if b.gabung > 1 %}<span class="mt-1 block text-[11px] font-medium text-blue-600">Digabung dari {{ b.gabung }} baris</span>{% endif %}</td>
+            <td class="whitespace-nowrap px-3 py-2">{{ b.tanggal|default:"(kosong)" }}</td>
             <td class="whitespace-nowrap px-3 py-2">{{ b.jumlah }}</td>
-            <td class="whitespace-nowrap px-3 py-2 {% if 'keterangan' in b.kolom %}bg-red-200 font-medium text-red-800{% endif %}">{{ b.keterangan|default:"-" }}</td>
-            <td class="whitespace-nowrap px-3 py-2 {% if 'keamanan' in b.kolom %}bg-red-200 font-medium text-red-800{% endif %}">{{ b.keamanan|default:"-" }}</td>
+            <td class="whitespace-nowrap px-3 py-2">{{ b.keterangan|default:"-" }}</td>
+            <td class="whitespace-nowrap px-3 py-2">{{ b.keamanan|default:"-" }}</td>
+            {% endif %}
             <td class="min-w-[12rem] px-3 py-2">
-              {% if b.status == 'siap' %}<span class="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-700">Siap</span>
+              {% if b.status == 'siap' %}<span class="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-700">{% if b.koreksi %}Siap (diperbaiki){% else %}Siap{% endif %}</span>
               {% elif b.status == 'duplikat' %}<span class="rounded-full bg-slate-200 px-2 py-0.5 font-medium text-slate-600">Sudah ada</span>
               {% elif b.status == 'belum' %}<span class="rounded-full bg-amber-200 px-2 py-0.5 font-medium text-amber-900">Nomor belum keluar</span><p class="mt-1 text-amber-800">{{ b.alasan }}</p>
               {% else %}<span class="rounded-full bg-red-200 px-2 py-0.5 font-medium text-red-800">Perlu diperbaiki</span><p class="mt-1 text-red-700">{{ b.alasan }}</p>
               {% endif %}
+              {% if b.status != 'galat' and b.koreksi %}{% for f, v in b.koreksi.items %}<input type="hidden" name="fix|{{ b.lembar }}|{{ b.baris }}|{{ f }}" value="{{ v }}">{% endfor %}{% endif %}
             </td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    <datalist id="opsi-ket"><option value="Asli"><option value="Copy"><option value="Asli dan Copy"></datalist>
+    <datalist id="opsi-kea"><option value="Biasa"><option value="Terbatas"><option value="Rahasia"></datalist>
   </div>
   {% endif %}
 
-  <div class="mt-5 flex justify-end">
+  <div class="mt-5 flex flex-wrap justify-end gap-3">
     {% if simpan %}
     <button type="button" onclick="location.reload()" class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Selesai</button>
-    {% elif hasil.bisa_impor %}
+    {% else %}
+    {% if hasil.galat %}
+    <button type="button" hx-post="{% url 'arsip_import' %}" hx-target="#hasil-import" hx-disabled-elt="this"
+            class="rounded-lg border border-blue-600 bg-white px-5 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-60">
+      Cek ulang perbaikan
+    </button>
+    {% endif %}
+    {% if hasil.bisa_impor %}
     <button type="button" hx-post="{% url 'arsip_import' %}" hx-vals='{"simpan": "1"}' hx-target="#hasil-import"
             hx-disabled-elt="this"
             class="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">
       Impor {{ hasil.bisa_impor }} arsip sekarang
     </button>
+    {% endif %}
     {% endif %}
   </div>
 {% endif %}

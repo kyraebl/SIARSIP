@@ -3,7 +3,7 @@
      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
   <form method="post" enctype="multipart/form-data" hx-post="{% url 'arsip_import' %}"
         hx-encoding="multipart/form-data" hx-target="#hasil-import" hx-indicator="#loading-import"
-        class="flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl bg-white shadow-xl">
+        class="flex max-h-[92vh] w-full max-w-6xl flex-col rounded-2xl bg-white shadow-xl">
     {% csrf_token %}
     <input type="hidden" name="unit" value="{{ unit.pk }}">
 
@@ -26,6 +26,7 @@
       <div class="mt-5">
         <label for="id_file" class="mb-1.5 block text-sm font-medium text-slate-700">File Excel (.xlsx)</label>
         <input id="id_file" type="file" name="file" accept=".xlsx" required
+               onchange="document.getElementById('hasil-import').innerHTML = ''"
                class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100">
         <p class="mt-1 text-xs text-slate-400">Maksimal {{ max_mb }} MB.</p>
       </div>

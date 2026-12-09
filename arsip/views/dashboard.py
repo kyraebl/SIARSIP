@@ -87,7 +87,7 @@ def rekap_jenis_sifat(qs, units, tahun, bulan=None):
                 "jumlah": jumlah, "total_semua": sum(jumlah)}
 
     return {
-        "jenis": hitung("keterangan", [("asli", "Asli"), ("copy", "Copy")]),
+        "jenis": hitung("keterangan", [("asli", "Asli"), ("copy", "Copy"), ("asli_copy", "Asli dan Copy")]),
         "sifat": hitung("keamanan", [("terbuka", "Biasa"), ("terbatas", "Terbatas"), ("rahasia", "Rahasia")]),
     }
 
