@@ -1,5 +1,5 @@
 <div class="mb-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-xs text-slate-800">
-  <p role="status">{% if jumlah is not None %}<span class="font-semibold tabular-nums text-slate-900">{{ jumlah }}</span> arsip ditampilkan{% endif %}</p>
+  <p role="status">{% if jumlah %}Menampilkan <span class="font-semibold tabular-nums text-slate-900">{{ halaman.start_index }}-{{ halaman.end_index }}</span> dari <span class="font-semibold tabular-nums text-slate-900">{{ jumlah }}</span> arsip{% else %}Tidak ada arsip{% endif %}</p>
   <ul class="flex flex-wrap gap-x-4 gap-y-1" aria-label="Keterangan warna baris">
     <li class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm border border-amber-300 bg-amber-50" aria-hidden="true"></span>Nomor surat belum keluar</li>
     <li class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm border border-sky-300 bg-sky-50" aria-hidden="true"></span>Soft file belum diunggah</li>
@@ -101,3 +101,4 @@
     </tbody>
   </table>
 </div>
+{% include "website/shared/_paginasi.html" with form="filter-aktif" label="daftar arsip aktif" %}

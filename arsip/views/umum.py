@@ -5,10 +5,23 @@ from functools import wraps
 from itertools import groupby
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import render
-
+from django.core.paginator import Paginator
 
 URUTAN = ("kategori__urutan", "kategori__kode", "sub_kode", "tanggal", "id")
+PER_HALAMAN = (10, 25, 50, 100)
 
+def _per_halaman(request):
+    """Jumlah data per halaman dari ?per=. Default 25."""
+    per = request.GET.get("per", "")
+    return int(per) if per.isdigit() and int(per) in PER_HALAMAN else 25
+
+
+def _konteks_halaman(pager, halaman, per):
+    return {
+        "halaman": halaman, "jumlah": pager.count, "per": per, "per_opsi": PER_HALAMAN,
+        "rentang": list(pager.get_elided_page_range(halaman.number, on_each_side=1, on_ends=1)),
+        "elipsis": Paginator.ELLIPSIS,
+    }
 
 def bukan_atasan(view):
     """Atasan hanya boleh lihat rekap, tidak boleh menyentuh isi arsip."""
@@ -122,3 +135,22 @@ def _bagian(request, qs):
     if unit:
         return qs.filter(unit_kerja=unit), str(unit.pk), unit
     return qs, "semua", None
+
+def potong_grup(grup, mulai, akhir):
+    """Ambil baris ke-mulai sampai ke-akhir (0-based) dari hasil susun_tabel.
+
+    No. berkas dan No. item tetap sesuai urutan di seluruh data, jadi halaman 2 tidak mulai lagi dari 1."""
+    hasil, i = [], 0
+    for g in grup:
+        berkas = []
+        for b in g["berkas"]:
+            baris = []
+            for item in b["baris"]:
+                if mulai <= i < akhir:
+                    baris.append(item)
+                i += 1
+            if baris:
+                berkas.append({**b, "baris": baris})
+        if berkas:
+            hasil.append({**g, "berkas": berkas})
+    return hasil

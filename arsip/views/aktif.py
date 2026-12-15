@@ -4,17 +4,20 @@ from django.conf import settings
 from django.utils.formats import date_format
 from datetime import date
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Q
+
 from master.models import Kategori, KodeTujuan, Pengesah
 from ..exports import BULAN, buat_excel, buat_pdf, label_periode
 from ..models import Arsip
 from ..forms import ArsipForm, ImportExcelForm
 from ..importer import FIELD_KOREKSI_AKTIF, ImportGagal, baca_koreksi, proses_import
 from ..audit import catat
-from .umum import URUTAN, _bagian, _bulan_berikut, _filter_periode, _kirim_file, _modal_pilih_unit, _periode, _unit_tujuan, akses_arsip, bukan_atasan, susun_tabel
+from .umum import URUTAN, _bagian, _bulan_berikut, _filter_periode, _kirim_file, _konteks_halaman, _modal_pilih_unit, _per_halaman, _periode, _unit_tujuan, akses_arsip, bukan_atasan, potong_grup, susun_tabel
 
 def buat_lembar(data, unit, awal, akhir, mode, awalan=""):
     """Kumpulan tab Excel untuk satu kelompok data. unit=None berarti gabungan semua bagian.
@@ -110,8 +113,14 @@ def arsip_list(request):
         qs = qs.filter(kategori__kode=kat)
     if q:
         qs = qs.filter(uraian__icontains=q)
+    jumlah = qs.count()
+    per = _per_halaman(request)
+    pager = Paginator(range(jumlah), per)
+    halaman = pager.get_page(request.GET.get("page"))
     ctx = {
-        "grup": susun_tabel(qs), "jumlah": qs.count(), "q": q, "bulan": bulan, "kat": kat,
+        "grup": potong_grup(susun_tabel(qs), halaman.start_index() - 1, halaman.end_index()),
+        **_konteks_halaman(pager, halaman, per),
+        "q": q, "bulan": bulan, "kat": kat,
         "kategori_list": Kategori.objects.all(),
         "tahun_ini": date.today().year,
         "bagian": bagian,

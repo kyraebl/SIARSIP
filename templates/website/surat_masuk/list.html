@@ -44,14 +44,19 @@
           </form>
         </div>
       </div>
+      <button type="button" hx-get="{% url 'surat_masuk_import' %}" hx-target="#modal-root" class="btn btn-outline">
+        Import Excel
+      </button>
       <button type="button" hx-get="{% url 'surat_masuk_tambah' %}" hx-target="#modal-root" class="btn btn-primary">
-        <svg class="h-4 w-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+        <svg class="h-4 w-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+        </svg>
         Tambah Surat Masuk
       </button>
     </div>
   </div>
 
-  <form role="search" aria-label="Filter surat masuk" class="mt-5 flex flex-wrap items-end gap-3"
+  <form id="filter-surat-masuk" role="search" aria-label="Filter surat masuk" class="mt-5 flex flex-wrap items-end gap-3"
         hx-get="{% url 'surat_masuk_list' %}" hx-target="#tabel" hx-indicator="#tabel" hx-sync="this:replace"
         hx-trigger="input delay:300ms, change, submit">
     <div class="min-w-[14rem] grow basis-56">
@@ -78,6 +83,12 @@
         {% for k in kategori_list %}
         <option value="{{ k.kode }}"{% if kat == k.kode %} selected{% endif %}>{{ k.kode }}{% if k.nama %} &mdash; {{ k.nama }}{% endif %}</option>
         {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="f-per" class="lbl">Tampilkan</label>
+      <select id="f-per" name="per" class="field !h-10 !w-28">
+        {% for n in per_opsi %}<option value="{{ n }}"{% if per == n %} selected{% endif %}>{{ n }} data</option>{% endfor %}
       </select>
     </div>
     <button type="submit" class="sr-only" tabindex="-1">Cari</button>

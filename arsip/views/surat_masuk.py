@@ -2,18 +2,20 @@ from datetime import date
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Q
 
 from master.models import Kategori
 from ..audit import catat
 from ..exports import BULAN, buat_excel_surat_masuk, buat_pdf_surat_masuk, label_periode
-from ..forms import SuratMasukForm
+from ..forms import SuratMasukForm, ImportExcelForm
+from ..importer import FIELD_KOREKSI_SURAT_MASUK, ImportGagal, baca_koreksi, proses_import_surat_masuk
 from ..models import SuratMasuk
-from .umum import _bulan_berikut, _kirim_file, _periode, akses_surat_kasekwan
+from .umum import _bulan_berikut, _kirim_file, _konteks_halaman, _per_halaman, _periode, akses_surat_kasekwan
 
 OBJEK = "SuratMasuk"
 
@@ -66,8 +68,12 @@ def surat_masuk_list(request):
             | Q(tembusan__icontains=q) | Q(keterangan__icontains=q) | Q(nomor_urut__icontains=q)
             | Q(sub_kode__icontains=q) | Q(kode_asal__icontains=q) | Q(kategori__kode__icontains=q)
         )
+    per = _per_halaman(request)
+    pager = Paginator(qs, per)
+    halaman = pager.get_page(request.GET.get("page"))
     ctx = {
-        "daftar": qs, "jumlah": qs.count(), "q": q, "bulan": bulan, "sifat": sifat, "kat": kat,
+        "daftar": halaman, **_konteks_halaman(pager, halaman, per),
+        "q": q, "bulan": bulan, "sifat": sifat, "kat": kat,
         "kategori_list": Kategori.objects.all(),
         "sifat_list": SuratMasuk.Sifat.choices,
         "tahun_ini": date.today().year,
@@ -155,3 +161,28 @@ def surat_masuk_export(request):
     if akhir != awal:
         nama_file += f" sd {akhir:%Y-%m}"
     return _kirim_file(request, lembar, nama_file, buat_excel_surat_masuk, buat_pdf_surat_masuk)
+
+@login_required
+@akses_surat_kasekwan
+def surat_masuk_import(request):
+    if not request.headers.get("HX-Request"):
+        return redirect("surat_masuk_list")
+
+    if request.method != "POST":
+        return render(request, "website/shared/_modal_import_surat.html", {
+            "max_mb": settings.MAX_UPLOAD_MB, "jenis": "masuk", "url_import": "surat_masuk_import"})
+
+    form = ImportExcelForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return render(request, "website/shared/_hasil_import_surat.html", {"error": form.errors["file"][0]})
+
+    simpan = request.POST.get("simpan") == "1"
+    try:
+        hasil = proses_import_surat_masuk(form.cleaned_data["file"], request.user, simpan=simpan,
+                                          koreksi=baca_koreksi(request.POST, FIELD_KOREKSI_SURAT_MASUK))
+    except ImportGagal as e:
+        return render(request, "website/shared/_hasil_import_surat.html", {"error": str(e)})
+    if simpan:
+        catat(request, "import", OBJEK, "", f"{hasil['diimpor']} surat masuk")
+    return render(request, "website/shared/_hasil_import_surat.html", {
+        "hasil": hasil, "simpan": simpan, "jenis": "masuk", "url_import": "surat_masuk_import"})

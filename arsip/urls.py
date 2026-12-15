@@ -30,4 +30,6 @@ urlpatterns = [
     path("surat-masuk/<int:pk>/berkas/", views.surat_masuk_berkas, name="surat_masuk_berkas"),
     path("surat-masuk/export/", views.surat_masuk_export, name="surat_masuk_export"),
     path("berkas/presign/", views.berkas_presign, name="berkas_presign"),
+    path("surat-keluar/import/", views.surat_keluar_import, name="surat_keluar_import"),
+    path("surat-masuk/import/", views.surat_masuk_import, name="surat_masuk_import"),
 ]

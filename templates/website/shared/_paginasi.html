@@ -1,0 +1,22 @@
+{% if halaman.paginator.num_pages > 1 %}
+<nav aria-label="Halaman {{ label }}" class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+  <p class="text-xs text-slate-800">Halaman <span class="font-semibold tabular-nums">{{ halaman.number }}</span> dari <span class="tabular-nums">{{ halaman.paginator.num_pages }}</span></p>
+  <div class="flex flex-wrap items-center gap-1">
+    {% if halaman.has_previous %}
+    <button type="button" hx-get="{{ request.path }}" hx-vals='{"page": {{ halaman.previous_page_number }}}' hx-include="#{{ form }}" hx-target="#tabel" hx-swap="innerHTML show:window:top"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">Sebelumnya</button>
+    {% endif %}
+    {% for p in rentang %}
+      {% if p == elipsis %}<span class="px-2 text-slate-500" aria-hidden="true">…</span>
+      {% elif p == halaman.number %}<span aria-current="page" class="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold tabular-nums text-white">{{ p }}</span>
+      {% else %}<button type="button" hx-get="{{ request.path }}" hx-vals='{"page": {{ p }}}' hx-include="#{{ form }}" hx-target="#tabel" hx-swap="innerHTML show:window:top"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 tabular-nums text-slate-700 hover:bg-slate-50" aria-label="Halaman {{ p }}">{{ p }}</button>
+      {% endif %}
+    {% endfor %}
+    {% if halaman.has_next %}
+    <button type="button" hx-get="{{ request.path }}" hx-vals='{"page": {{ halaman.next_page_number }}}' hx-include="#{{ form }}" hx-target="#tabel" hx-swap="innerHTML show:window:top"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">Berikutnya</button>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}
