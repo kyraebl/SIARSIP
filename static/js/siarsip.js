@@ -5,6 +5,15 @@ function pengunggah(jenis) {
     mengunggah: false,
     status: '',
     galat: '',
+    hapusBerkas: false,
+    adaFile: false,
+    init() { this.hapusBerkas = this.$root.dataset.hapus === '1'; },
+    kosongkanFile() {
+      const input = this.$refs.form.querySelector('input[type=file][name=berkas]');
+      if (input) input.value = '';
+      this.adaFile = false;
+      this.galat = '';
+    },
     async unggah(e) {
       const root = this.$root;
       const r2 = root.dataset.r2 === '1';

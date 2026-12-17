@@ -1,0 +1,46 @@
+{# Widget file bawaan Unfold apa adanya, lalu ditambah tombol X lewat script di bawah. #}
+{% include "unfold/widgets/clearable_file_input_small.html" %}
+<script>
+(function () {
+  var root = document.currentScript.previousElementSibling;   // wrapper widget Unfold
+  if (!root) return;
+  var file = root.querySelector('input[type=file]');
+  var teks = root.querySelector('input[type=text][disabled]');
+  var cb = root.querySelector('input[type=checkbox]');        // checkbox "Hapus" bawaan (kalau ada berkas)
+  var label = file && file.closest('label');
+  var kanan = label && label.nextElementSibling;              // grup ikon di sisi kanan
+  if (!file || !teks || !kanan) return;
+
+  if (cb) { var kotak = cb.closest('div'); if (kotak) kotak.style.display = 'none'; }  // sembunyikan "Hapus"
+
+  var awal = teks.value;
+  var x = document.createElement('button');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Hapus berkas');
+  x.className = 'border-l border-base-200 cursor-pointer text-base-400 px-3 self-stretch hover:text-red-600 dark:border-base-700 dark:text-base-500';
+  x.innerHTML = '<span class="material-symbols-outlined">close</span>';
+  kanan.appendChild(x);
+
+  function sinkron() {
+    var baru = file.files.length > 0;
+    if (baru && cb) cb.checked = false;       // file pengganti menang atas "hapus"
+    var hapus = !!(cb && cb.checked);
+    if (hapus) teks.value = 'Berkas akan dihapus saat disimpan';
+    else if (!baru) teks.value = awal;
+    teks.style.textDecoration = hapus ? 'line-through' : '';
+    teks.style.opacity = hapus ? '.6' : '';
+    x.style.display = (baru || cb) ? '' : 'none';
+    x.style.color = hapus ? '#dc2626' : '';
+    x.title = hapus ? 'Batalkan penghapusan' : (baru ? 'Batalkan file yang dipilih' : 'Hapus berkas');
+  }
+
+  x.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (file.files.length) file.value = '';   // batalkan file yang baru dipilih
+    else if (cb) cb.checked = !cb.checked;    // tandai / batalkan hapus berkas tersimpan
+    sinkron();
+  });
+  file.addEventListener('change', function () { setTimeout(sinkron, 0); });  // setelah skrip Unfold isi nama file
+  sinkron();
+})();
+</script>

@@ -1,4 +1,5 @@
 """Halaman admin untuk arsip dan log aktivitas."""
+import unfold
 from datetime import date
 
 from django.conf import settings
@@ -12,6 +13,8 @@ from django.urls import path
 from django.utils.formats import date_format
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
+from django.db import models
+from unfold.widgets import UnfoldAdminFileFieldWidget
 
 from accounts.models import UnitKerja
 from master.models import Kategori
@@ -66,10 +69,13 @@ def _import_dari_admin(model_admin, request, templat, proses, kunci_cek):
         "cek_awal": any(hasil.get(k) for k in kunci_cek),
     })
 
+class BerkasAdminWidget(UnfoldAdminFileFieldWidget):
+    template_name = "arsip/widgets/berkas_file_input.html"
 
 @admin.register(Arsip)
 class ArsipAdmin(AuditMixin, ModelAdmin):
     nama_objek = "Arsip"
+    formfield_overrides = {models.FileField: {"widget": BerkasAdminWidget}}
     list_display = ("kode_klasifikasi", "uraian", "tanggal", "jumlah",
                     "keterangan", "keamanan", "unit_kerja")
     readonly_fields = ("uraian",)
@@ -268,7 +274,7 @@ class SuratChangeList(ChangeList):
 
 class SuratAdminBase(AuditMixin, ModelAdmin):
     """Register Surat Masuk/Keluar Kasekwan di admin. Tampilannya mengikuti halaman web."""
-    jenis = ""            # "masuk" atau "keluar"
+    jenis = ""            
     kolom_cari = ()
     proses_import = None
     actions = None
@@ -279,6 +285,7 @@ class SuratAdminBase(AuditMixin, ModelAdmin):
     list_select_related = ("kategori",)
     ordering = ("tanggal_surat", "id")
     exclude = ("created_by",)
+    formfield_overrides = {models.FileField: {"widget": BerkasAdminWidget}}
 
     def _boleh(self, request):
         return request.user.is_active and request.user.bisa_surat_kasekwan

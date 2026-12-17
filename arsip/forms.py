@@ -50,6 +50,9 @@ class BerkasFormMixin:
                 data["berkas"] = kunci_r2
             except forms.ValidationError as e:
                 self.add_error("berkas", e)
+        if (self.data.get("berkas_hapus") == "1" and not kunci_r2
+                and not self.files.get("berkas") and "berkas" not in self.errors):
+            data["berkas"] = False
         return data
 
 
