@@ -27,7 +27,6 @@
         <th scope="col">Objek</th>
         <th scope="col">Objek id</th>
         <th scope="col">Keterangan</th>
-        <th scope="col">IP</th>
       </tr>
     </thead>
     <tbody>
@@ -39,10 +38,9 @@
         <td class="nw{% if not a.objek %} mut{% endif %}">{{ a.objek|default:"-" }}</td>
         <td class="nw{% if not a.objek_id %} mut{% endif %}">{{ a.objek_id|default:"-" }}</td>
         <td class="ket{% if not a.keterangan %} mut{% endif %}">{{ a.keterangan|default:"-" }}</td>
-        <td class="nw mut">{{ a.ip|default:"-" }}</td>
       </tr>
       {% empty %}
-      <tr><td colspan="7" style="padding:3.5rem 1rem;text-align:center">
+      <tr><td colspan="6" style="padding:3.5rem 1rem;text-align:center">
         <p style="margin:0;font-weight:500;color:#334155">Belum ada aktivitas</p>
         <p style="margin:.25rem 0 0;color:#475569">Coba ubah rentang waktu atau filter.</p>
       </td></tr>

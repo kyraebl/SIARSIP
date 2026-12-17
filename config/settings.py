@@ -243,15 +243,13 @@ UNFOLD = {
                     {
                         "title": "Surat Masuk Kasekwan",
                         "icon": "move_to_inbox",
-                        "link": reverse_lazy("surat_masuk_list"),
-                        "active": lambda request: False,
+                        "link": reverse_lazy("admin:arsip_suratmasuk_changelist"),
                         "permission": lambda request: request.user.bisa_surat_kasekwan,
                     },
                     {
                         "title": "Surat Keluar Kasekwan",
                         "icon": "send",
-                        "link": reverse_lazy("surat_keluar_list"),
-                        "active": lambda request: False,
+                        "link": reverse_lazy("admin:arsip_suratkeluar_changelist"),
                         "permission": lambda request: request.user.bisa_surat_kasekwan,
                     },
                     {

@@ -3,6 +3,7 @@ from datetime import date
 
 from django.conf import settings
 from django.contrib import admin
+from django.contrib.admin.views.main import ChangeList
 from django.core.exceptions import PermissionDenied
 from django.db.models import Max, Min, Q
 from django.shortcuts import redirect, render
@@ -17,10 +18,10 @@ from master.models import Kategori
 from .audit import catat
 from .exports import BULAN
 from .forms import ImportExcelForm
-from .importer import ImportGagal, proses_import, proses_import_inaktif
-from .models import Arsip, ArsipInaktif, AuditLog
+from .importer import (ImportGagal, proses_import, proses_import_inaktif, proses_import_surat_keluar, proses_import_surat_masuk)
+from .models import Arsip, ArsipInaktif, AuditLog, SuratKeluar, SuratMasuk
 from .rekap import bulan_rekap, rekap_bagian, rekap_jenis_sifat, rekap_klasifikasi, tahun_rekap
-from .views.umum import URUTAN, susun_tabel
+from .views.umum import PER_HALAMAN, URUTAN, susun_tabel
 
 
 class AuditMixin:
@@ -249,14 +250,161 @@ class ArsipInaktifAdmin(AuditMixin, ModelAdmin):
     def bagian(self, obj):
         return obj.unit_kerja.singkatan
 
+class SuratChangeList(ChangeList):
+    def __init__(self, request, model, list_display, list_display_links, list_filter, date_hierarchy,
+                 search_fields, list_select_related, list_per_page, *args, **kwargs):
+        """?per= mengatur jumlah data per halaman, sama seperti di web."""
+        per = request.GET.get("per", "")
+        if per.isdigit() and int(per) in PER_HALAMAN:
+            list_per_page = int(per)
+        super().__init__(request, model, list_display, list_display_links, list_filter, date_hierarchy,
+                         search_fields, list_select_related, list_per_page, *args, **kwargs)
+
+    def get_filters_params(self, params=None):
+        p = super().get_filters_params(params)
+        p.pop("per", None)    # bukan filter data
+        return p
+
+
+class SuratAdminBase(AuditMixin, ModelAdmin):
+    """Register Surat Masuk/Keluar Kasekwan di admin. Tampilannya mengikuti halaman web."""
+    jenis = ""            # "masuk" atau "keluar"
+    kolom_cari = ()
+    proses_import = None
+    actions = None
+    list_per_page = 25
+    list_display = ("nomor_lengkap", "tanggal_surat", "sifat", "isi_ringkas")
+    list_before_template = "admin/surat/panel.html"
+    change_list_template = "admin/surat/change_list.html"
+    list_select_related = ("kategori",)
+    ordering = ("tanggal_surat", "id")
+    exclude = ("created_by",)
+
+    def _boleh(self, request):
+        return request.user.is_active and request.user.bisa_surat_kasekwan
+
+    def has_module_permission(self, request):
+        return self._boleh(request)
+
+    def has_view_permission(self, request, obj=None):
+        return self._boleh(request)
+
+    def has_add_permission(self, request):
+        return self._boleh(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self._boleh(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._boleh(request)
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+
+    def get_changelist(self, request, **kwargs):
+        return SuratChangeList
+
+    def lookup_allowed(self, lookup, value, *args, **kwargs):
+        if lookup == "kategori__kode":
+            return True
+        return super().lookup_allowed(lookup, value, *args, **kwargs)
+
+    def get_search_results(self, request, queryset, search_term):
+        term = search_term.strip()
+        if term:
+            cari = Q()
+            for kolom in self.kolom_cari:
+                cari |= Q(**{f"{kolom}__icontains": term})
+            queryset = queryset.filter(cari)
+        return queryset, False
+
+    def get_urls(self):
+        custom = [
+            path("import/", self.admin_site.admin_view(self.import_view),
+                 name=f"arsip_surat{self.jenis}_import"),
+        ]
+        return custom + super().get_urls()
+
+    def import_view(self, request):
+        """Cek file (simpan=0) atau simpan (simpan=1). Hasilnya potongan HTML untuk modal import."""
+        if request.method != "POST" or not self.has_add_permission(request):
+            raise PermissionDenied
+        templat = "admin/surat/_hasil_import.html"
+        konteks = {"jenis": self.jenis}
+        form = ImportExcelForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return render(request, templat, {**konteks, "error": form.errors["file"][0]})
+        simpan = request.POST.get("simpan") == "1"
+        try:
+            hasil = self.proses_import(form.cleaned_data["file"], request.user, simpan=simpan)
+        except ImportGagal as e:
+            return render(request, templat, {**konteks, "error": str(e)})
+        if simpan and hasil["diimpor"]:
+            catat(request, "import", self.nama_objek, "", f"{hasil['diimpor']} surat {self.jenis}")
+        return render(request, templat, {**konteks, "hasil": hasil, "simpan": simpan})
+
+    def changelist_view(self, request, extra_context=None):
+        th = request.GET.get("tanggal_surat__year", "")
+        tm = request.GET.get("tanggal_surat__month", "")
+        j = self.jenis
+        extra_context = {
+            **(extra_context or {}),
+            "jenis": j,
+            "url_export": f"surat_{j}_export",
+            "url_berkas": f"surat_{j}_berkas",
+            "url_import": f"admin:arsip_surat{j}_import",
+            "url_tambah": f"admin:arsip_surat{j}_add",
+            "url_ubah": f"admin:arsip_surat{j}_change",
+            "url_hapus": f"admin:arsip_surat{j}_delete",
+            "tahun_ini": date.today().year,
+            "per_opsi": PER_HALAMAN,
+            "kategori_list": Kategori.objects.all(),
+            "sifat_list": self.model.Sifat.choices,
+            "sp_q": request.GET.get("q", ""),
+            "sp_bulan": f"{th}-{int(tm):02d}" if th.isdigit() and tm.isdigit() else "",
+            "sp_sifat": request.GET.get("sifat", ""),
+            "sp_kat": request.GET.get("kategori__kode", ""),
+            "sp_per": request.GET.get("per", ""),
+        }
+        response = super().changelist_view(request, extra_context=extra_context)
+        cl = (getattr(response, "context_data", None) or {}).get("cl")
+        if cl is not None:
+            per = cl.paginator.per_page
+            awal = (cl.page_num - 1) * per
+            response.context_data.update({
+                "nomor_awal": awal,
+                "rentang_awal": awal + 1 if cl.result_count else 0,
+                "rentang_akhir": min(awal + per, cl.result_count),
+            })
+        return response
+
+
+@admin.register(SuratMasuk)
+class SuratMasukAdmin(SuratAdminBase):
+    nama_objek = "SuratMasuk"
+    jenis = "masuk"
+    kolom_cari = ("isi_ringkas", "dari", "kepada", "tembusan", "keterangan", "nomor_urut", "sub_kode",
+                  "kode_asal", "kategori__kode")
+    proses_import = staticmethod(proses_import_surat_masuk)
+
+
+@admin.register(SuratKeluar)
+class SuratKeluarAdmin(SuratAdminBase):
+    nama_objek = "SuratKeluar"
+    jenis = "keluar"
+    kolom_cari = ("isi_ringkas", "kepada", "tembusan", "keterangan", "nomor_urut", "sub_kode",
+                  "kategori__kode")
+    proses_import = staticmethod(proses_import_surat_keluar)
 
 @admin.register(AuditLog)
 class AuditLogAdmin(ModelAdmin):
     """Jejak aktivitas, hanya untuk Super Admin. Tidak bisa ditambah, diubah, atau dihapus lewat sini."""
 
-    list_display = ("waktu", "username", "aksi", "objek", "objek_id", "keterangan", "ip")
+    list_display = ("waktu", "username", "aksi", "objek", "objek_id", "keterangan")
     list_filter = ("aksi", "objek", ("user", admin.RelatedOnlyFieldListFilter))
-    search_fields = ("username", "keterangan", "objek_id", "ip")
+    search_fields = ("username", "keterangan", "objek_id")
     ordering = ("-waktu",)
     list_before_template = "admin/log/panel.html"
     change_list_template = "admin/log/change_list.html"

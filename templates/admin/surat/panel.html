@@ -1,0 +1,177 @@
+{% url url_import as im_url %}
+{% url url_tambah as add_url %}
+<style>
+  .pa-card { margin-bottom: 1rem; padding: 1.25rem 1.5rem; background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem; }
+  .pa-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+  .pa-judul { margin: 0; font-size: 1.125rem; font-weight: 600; color: #0f172a; }
+  .pa-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+  .pa-btn, .pa-dd > summary { display: inline-flex; align-items: center; gap: .5rem; height: 2.5rem; padding: 0 1rem; font-size: .875rem; font-weight: 600; white-space: nowrap; text-decoration: none; list-style: none; cursor: pointer; border-radius: .5rem; }
+  .pa-dd > summary::-webkit-details-marker { display: none; }
+  .pa-out { color: #234A9A; background: #fff; border: 1px solid #2A55A8; }
+  .pa-out:hover { background: #eff6ff; }
+  .pa-pri { color: #fff; background: #2A55A8; border: 1px solid #2A55A8; }
+  .pa-pri:hover { background: #234A9A; color: #fff; }
+  .pa-dd { position: relative; }
+  .pa-panel { position: absolute; right: 0; z-index: 30; width: 24rem; max-width: 90vw; margin-top: .5rem; padding: 1rem; background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem; box-shadow: 0 10px 24px rgba(15, 23, 42, .12); }
+  .pa-f { margin-top: .75rem; }
+  .pa-f:first-child { margin-top: 0; }
+  .pa-f label { display: block; margin: 0 0 .3rem; font-size: .75rem; font-weight: 500; color: #0f172a; }
+  .pa-f select, .pa-f input { width: 100%; padding: .45rem .75rem; font-size: .875rem; color: #334155; background: #fff; border: 1px solid #cbd5e1; border-radius: .5rem; }
+  .pa-f input[type=file] { padding: .4rem .6rem; }
+  .pa-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: .75rem; }
+  .pa-row .pa-f { margin-top: 0; }
+  .pa-note { margin: .75rem 0; font-size: .75rem; color: #64748b; }
+  .pa-submit { width: 100%; height: 2.5rem; font-size: .875rem; font-weight: 600; color: #fff; cursor: pointer; background: #2A55A8; border: 0; border-radius: .5rem; }
+  .pa-submit:hover { background: #234A9A; }
+  .pa-submit:disabled { opacity: .6; cursor: wait; }
+
+  .pa-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-top: 1.25rem; }
+  .pa-grow { flex: 1 1 14rem; min-width: 14rem; }
+  .pa-filter label { display: block; margin: 0 0 .3rem; font-size: .875rem; font-weight: 500; color: #0f172a; }
+  .pa-filter input[type=search], .pa-filter input[type=month], .pa-filter select { box-sizing: border-box; height: 2.5rem; padding: .45rem .75rem; font-size: 1rem; color: #334155; background: #fff; border: 1px solid #cbd5e1; border-radius: .5rem; }
+  .pa-filter input[type=search] { width: 100%; }
+  .pa-filter input[type=month] { width: 11rem; }
+  .pa-filter .pa-w-sifat { width: 10rem; }
+  .pa-filter .pa-w-kat { width: 16rem; }
+  .pa-filter .pa-w-per { width: 7rem; }
+  .pa-filter input:focus, .pa-filter select:focus { outline: none; border-color: #2A55A8; box-shadow: 0 0 0 2px #B9D1E8; }
+</style>
+
+<div class="pa-card">
+  <div class="pa-head">
+    <p class="pa-judul">Register Surat {{ jenis|title }} Kasekwan</p>
+    <div class="pa-actions">
+
+      <details class="pa-dd">
+        <summary class="pa-out">
+          Export
+          <svg width="16" height="16" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+        </summary>
+        <div class="pa-panel">
+          <form method="get" action="{% url url_export %}">
+            <div class="pa-row">
+              <div class="pa-f">
+                <label for="exp-dari">Dari bulan</label>
+                <input id="exp-dari" type="month" name="dari" value="{{ tahun_ini }}-01">
+              </div>
+              <div class="pa-f">
+                <label for="exp-sampai">Sampai bulan</label>
+                <input id="exp-sampai" type="month" name="sampai" value="{{ tahun_ini }}-12">
+              </div>
+            </div>
+            <div class="pa-f">
+              <label for="exp-mode">Format</label>
+              <select name="mode" id="exp-mode">
+                <option value="per_bulan">Satu tab per bulan</option>
+                <option value="gabung">Semua bulan dalam satu tab</option>
+              </select>
+            </div>
+            <div class="pa-f">
+              <label for="exp-tipe">Tipe file</label>
+              <select name="tipe" id="exp-tipe">
+                <option value="excel">Excel (.xlsx)</option>
+                <option value="pdf">PDF (.pdf)</option>
+              </select>
+            </div>
+            <p class="pa-note">Isi file mengikuti bulan (berdasarkan tanggal surat) yang dipilih di kotak ini, bukan filter di halaman.</p>
+            <button type="submit" class="pa-submit" onclick="this.closest('details').open = false">Download</button>
+          </form>
+        </div>
+      </details>
+
+      <details class="pa-dd">
+        <summary class="pa-out">Import Excel</summary>
+        <div class="pa-panel">
+          <form id="im-form" method="post" enctype="multipart/form-data" action="{{ im_url }}">
+            {% csrf_token %}
+            <div class="pa-f">
+              <label for="im-file">File Excel (.xlsx)</label>
+              <input type="file" name="file" id="im-file" accept=".xlsx" required>
+            </div>
+            <p class="pa-note">Semua tab dibaca. Formatnya sama dengan hasil Export Excel. Berkas PDF diunggah belakangan lewat tombol ubah.</p>
+            <button type="submit" class="pa-submit" id="im-cek">Cek file</button>
+          </form>
+        </div>
+      </details>
+
+      <a href="{{ add_url }}" class="pa-btn pa-pri" data-modal-form data-judul="Tambah Surat {{ jenis|title }}">
+        <svg width="16" height="16" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+        Tambah Surat {{ jenis|title }}
+      </a>
+    </div>
+  </div>
+
+  <form id="pa-filter" class="pa-filter" method="get" action="{{ request.path }}" role="search" aria-label="Filter surat {{ jenis }}">
+    <div class="pa-grow">
+      <label for="pa-q">Cari</label>
+      <input id="pa-q" type="search" name="q" value="{{ sp_q }}" placeholder="Nomor, isi ringkas, {% if jenis == 'masuk' %}dari, {% endif %}kepada, atau tembusan">
+    </div>
+    <div>
+      <label for="pa-bulan">Bulan surat</label>
+      <input id="pa-bulan" type="month" value="{{ sp_bulan }}">
+    </div>
+    <div>
+      <label for="pa-sifat">Sifat surat</label>
+      <select id="pa-sifat" name="sifat" class="pa-w-sifat">
+        <option value="">Semua sifat</option>
+        {% for kode, nama in sifat_list %}<option value="{{ kode }}"{% if sp_sifat == kode %} selected{% endif %}>{{ nama }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="pa-kat">Kategori klasifikasi</label>
+      <select id="pa-kat" name="kategori__kode" class="pa-w-kat">
+        <option value="">Semua kategori</option>
+        {% for k in kategori_list %}<option value="{{ k.kode }}"{% if sp_kat == k.kode %} selected{% endif %}>{{ k.kode }}{% if k.nama %} - {{ k.nama }}{% endif %}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="pa-per">Tampilkan</label>
+      <select id="pa-per" name="per" class="pa-w-per">
+        {% for n in per_opsi %}<option value="{{ n }}"{% if sp_per == n|stringformat:"s" or not sp_per and n == 25 %} selected{% endif %}>{{ n }} data</option>{% endfor %}
+      </select>
+    </div>
+    <input type="hidden" name="tanggal_surat__year" id="pa-th">
+    <input type="hidden" name="tanggal_surat__month" id="pa-tm">
+  </form>
+</div>
+
+{% include "admin/shared/import_panel.html" with compact=True %}
+
+<script>
+(function () {
+  var semua = document.querySelectorAll('.pa-dd');
+  semua.forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      if (!d.open) return;
+      semua.forEach(function (o) { if (o !== d) o.open = false; });
+    });
+  });
+  document.addEventListener('click', function (e) {
+    semua.forEach(function (d) { if (d.open && !d.contains(e.target)) d.open = false; });
+  });
+  document.getElementById('im-form').addEventListener('submit', function () {
+    this.closest('details').open = false;
+  });
+
+  var f = document.getElementById('pa-filter');
+  var bulan = document.getElementById('pa-bulan');
+  var th = document.getElementById('pa-th');
+  var tm = document.getElementById('pa-tm');
+  var campur = f.querySelectorAll('input[name], select[name]');
+  function kirim() { f.requestSubmit(); }
+  f.addEventListener('submit', function () {
+    var v = bulan.value;
+    if (v) { var p = v.split('-'); th.value = p[0]; tm.value = parseInt(p[1], 10); }
+    else { th.value = ''; tm.value = ''; }
+    campur.forEach(function (el) { el.disabled = (el.value === ''); });
+  });
+  window.addEventListener('pageshow', function () {
+    campur.forEach(function (el) { el.disabled = false; });
+  });
+  ['pa-bulan', 'pa-sifat', 'pa-kat', 'pa-per'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', kirim);
+  });
+  document.getElementById('pa-q').addEventListener('search', function () { if (this.value === '') kirim(); });
+})();
+</script>
+{% include "admin/shared/_modal_form.html" %}
