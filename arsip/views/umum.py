@@ -1,11 +1,18 @@
-from django.http import HttpResponse
-from accounts.models import UnitKerja
+"""Helper bersama antar view: akses, paginasi, periode, dan pengiriman file."""
 from datetime import date
 from functools import wraps
 from itertools import groupby
+
+from django.conf import settings
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import render
 from django.core.paginator import Paginator
+from django.http import FileResponse, Http404, HttpResponse
+from django.shortcuts import redirect, render
+
+from accounts.models import UnitKerja
+from ..audit import catat
+from ..waktu import bulan_berikut
 
 URUTAN = ("kategori__urutan", "kategori__kode", "sub_kode", "tanggal", "id")
 PER_HALAMAN = (10, 25, 50, 100)
@@ -94,10 +101,6 @@ def _bulan(teks):
         return None
 
 
-def _bulan_berikut(d):
-    return date(d.year + (d.month == 12), d.month % 12 + 1, 1)
-
-
 def _periode(request, qs):
     """Ambil rentang bulan dari ?dari=&sampai=. Default: bulan berjalan."""
     awal = _bulan(request.GET.get("dari"))
@@ -111,7 +114,7 @@ def _periode(request, qs):
 
 
 def _filter_periode(qs, awal, akhir):
-    return qs.filter(tanggal__gte=awal, tanggal__lt=_bulan_berikut(akhir))
+    return qs.filter(tanggal__gte=awal, tanggal__lt=bulan_berikut(akhir))
 
 
 def _kirim_file(request, lembar, nama_file, buat_excel_fn, buat_pdf_fn):
@@ -154,3 +157,24 @@ def potong_grup(grup, mulai, akhir):
         if berkas:
             hasil.append({**g, "berkas": berkas})
     return hasil
+
+
+def _sajikan_berkas(request, obj, *, objek, nama_file, url_list, label):
+    """Tampilkan PDF milik obj (redirect ke R2 atau stream dari folder media), sekaligus dicatat di log."""
+    if not obj.berkas:
+        raise Http404(f"{label} ini belum punya berkas.")
+
+    if not obj.berkas.storage.exists(obj.berkas.name):
+        type(obj).objects.filter(pk=obj.pk).update(berkas="")
+        messages.error(request, "Berkas tidak ditemukan di penyimpanan. Silakan unggah ulang.")
+        return redirect(url_list)
+
+    catat(request, "lihat_berkas", objek, obj.pk, str(obj))
+    if settings.USE_R2:
+        return redirect(obj.berkas.url)
+
+    resp = FileResponse(obj.berkas.open("rb"), content_type="application/pdf")
+    resp["Content-Disposition"] = f'inline; filename="{nama_file}"'
+    resp["X-Content-Type-Options"] = "nosniff"
+    resp["Cache-Control"] = "private, no-store"
+    return resp

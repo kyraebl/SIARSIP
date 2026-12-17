@@ -1,0 +1,17 @@
+<div x-cloak x-show="keluar" x-transition.opacity
+     @keydown.escape.window="keluar = false" @click.self="keluar = false"
+     class="fixed inset-0 flex items-center justify-center bg-slate-900/50 p-4" style="z-index:60">
+  <div role="alertdialog" aria-modal="true" aria-labelledby="judul-keluar" x-trap.noscroll="keluar"
+       class="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl">
+    <h2 id="judul-keluar" class="text-lg font-semibold text-slate-900">Anda yakin ingin keluar?</h2>
+    <p class="mt-2 text-sm text-slate-600">Sesi akan diakhiri dan perlu login ulang untuk masuk kembali.</p>
+    <div class="mt-6 flex gap-3">
+      <button type="button" @click="keluar = false"
+              class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Batal</button>
+      <form method="post" action="{% url 'logout' %}" class="flex-1">
+        {% csrf_token %}
+        <button class="w-full rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700">Ya, keluar</button>
+      </form>
+    </div>
+  </div>
+</div>

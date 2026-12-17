@@ -77,6 +77,7 @@ class AkunUbahForm(RapikanAkunMixin, UserChangeForm):
 class CustomUserAdmin(UserAdmin, ModelAdmin):
     form = AkunUbahForm
     add_form = AkunBaruForm
+    add_form_template = None
     change_password_form = AdminPasswordChangeForm
     fieldsets = (
         ("Akun", {"fields": ("username", "first_name", "sandi_baru")}),

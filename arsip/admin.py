@@ -1,24 +1,27 @@
+"""Halaman admin untuk arsip dan log aktivitas."""
+from datetime import date
+
+from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Max, Min, Q
+from django.shortcuts import redirect, render
 from django.template.response import TemplateResponse
 from django.urls import path
+from django.utils.formats import date_format
 from unfold.admin import ModelAdmin
+from unfold.decorators import display
 
 from accounts.models import UnitKerja
+from master.models import Kategori
+from .audit import catat
 from .exports import BULAN
 from .forms import ImportExcelForm
-from .models import Arsip, ArsipInaktif, AuditLog
-from .views.dashboard import _tahun, rekap_bagian, rekap_jenis_sifat, rekap_klasifikasi
-from unfold.decorators import display
 from .importer import ImportGagal, proses_import, proses_import_inaktif
-from datetime import date
-from django.utils.formats import date_format
-from master.models import Kategori
-from django.shortcuts import redirect, render
+from .models import Arsip, ArsipInaktif, AuditLog
+from .rekap import bulan_rekap, rekap_bagian, rekap_jenis_sifat, rekap_klasifikasi, tahun_rekap
 from .views.umum import URUTAN, susun_tabel
-from .audit import catat
-from django.conf import settings
+
 
 class AuditMixin:
     """Catat tambah/ubah/hapus dari halaman admin ke Log Aktivitas."""
@@ -38,6 +41,30 @@ class AuditMixin:
         super().delete_queryset(request, queryset)
         for pk, ket in daftar:
             catat(request, "hapus", self.nama_objek, pk, ket)
+
+def _import_dari_admin(model_admin, request, templat, proses, kunci_cek):
+    """Import Excel dari halaman admin. Bagian tujuan dipilih manual karena superadmin tidak punya unit kerja."""
+    if request.method != "POST" or not model_admin.has_add_permission(request):
+        raise PermissionDenied
+    uid = request.POST.get("unit", "")
+    unit = UnitKerja.objects.filter(pk=uid).first() if uid.isdigit() else None
+    if not unit:
+        return render(request, templat, {"error": "Pilih bagian tujuan dulu."})
+    form = ImportExcelForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return render(request, templat, {"error": form.errors["file"][0]})
+    simpan = request.POST.get("simpan") == "1"
+    try:
+        hasil = proses(form.cleaned_data["file"], request.user, simpan=simpan, unit=unit)
+    except ImportGagal as e:
+        return render(request, templat, {"error": str(e)})
+    if simpan and hasil["diimpor"]:
+        catat(request, "import", model_admin.nama_objek, "", f"{hasil['diimpor']} arsip ke bagian {unit.nama}")
+    return render(request, templat, {
+        "hasil": hasil, "simpan": simpan, "unit": unit,
+        "cek_awal": any(hasil.get(k) for k in kunci_cek),
+    })
+
 
 @admin.register(Arsip)
 class ArsipAdmin(AuditMixin, ModelAdmin):
@@ -64,9 +91,8 @@ class ArsipAdmin(AuditMixin, ModelAdmin):
     def _rekap(self, request):
         """Tabel rekap yang sama dengan dashboard web."""
         semua = Arsip.objects.all()
-        tahun, pilihan_tahun = _tahun(request, semua)
-        bulan = request.GET.get("bulan", "")
-        bulan = int(bulan) if bulan.isdigit() and 1 <= int(bulan) <= 12 else None
+        tahun, pilihan_tahun = tahun_rekap(request, semua)
+        bulan = bulan_rekap(request)
 
         units = UnitKerja.objects.order_by("id")
         bag = rekap_bagian(semua, units, tahun)
@@ -120,28 +146,8 @@ class ArsipAdmin(AuditMixin, ModelAdmin):
         return TemplateResponse(request, "admin/dashboard/index.html", context)
 
     def import_view(self, request):
-        """Import Excel dari halaman admin. Bagian tujuan dipilih manual karena superadmin tidak punya unit kerja."""
-        if request.method != "POST" or not self.has_add_permission(request):
-            raise PermissionDenied
-        tmpl = "admin/aktif/_hasil_import.html"
-        uid = request.POST.get("unit", "")
-        unit = UnitKerja.objects.filter(pk=uid).first() if uid.isdigit() else None
-        if not unit:
-            return render(request, tmpl, {"error": "Pilih bagian tujuan dulu."})
-        form = ImportExcelForm(request.POST, request.FILES)
-        if not form.is_valid():
-            return render(request, tmpl, {"error": form.errors["file"][0]})
-        simpan = request.POST.get("simpan") == "1"
-        try:
-            hasil = proses_import(form.cleaned_data["file"], request.user, simpan=simpan, unit=unit)
-        except ImportGagal as e:
-            return render(request, tmpl, {"error": str(e)})
-        if simpan and hasil["diimpor"]:
-            catat(request, "import", "Arsip", "", f"{hasil['diimpor']} arsip ke bagian {unit.nama}")
-        return render(request, tmpl, {
-            "hasil": hasil, "simpan": simpan, "unit": unit,
-            "cek_awal": bool(hasil["galat"] or hasil["belum_nomor"]),
-        })
+        return _import_dari_admin(self, request, "admin/aktif/_hasil_import.html", proses_import,
+                                  ("galat", "belum_nomor"))
 
     def changelist_view(self, request, extra_context=None):
         if "o" in request.GET:
@@ -205,27 +211,8 @@ class ArsipInaktifAdmin(AuditMixin, ModelAdmin):
         return custom + super().get_urls()
 
     def import_view(self, request):
-        """Import Excel arsip inaktif dari admin. Bagian tujuan dipilih manual."""
-        if request.method != "POST" or not self.has_add_permission(request):
-            raise PermissionDenied
-        tmpl = "admin/inaktif/_hasil_import.html"
-        uid = request.POST.get("unit", "")
-        unit = UnitKerja.objects.filter(pk=uid).first() if uid.isdigit() else None
-        if not unit:
-            return render(request, tmpl, {"error": "Pilih bagian tujuan dulu."})
-        form = ImportExcelForm(request.POST, request.FILES)
-        if not form.is_valid():
-            return render(request, tmpl, {"error": form.errors["file"][0]})
-        simpan = request.POST.get("simpan") == "1"
-        try:
-            hasil = proses_import_inaktif(form.cleaned_data["file"], request.user, simpan=simpan, unit=unit)
-        except ImportGagal as e:
-            return render(request, tmpl, {"error": str(e)})
-        if simpan and hasil["diimpor"]:
-            catat(request, "import", "ArsipInaktif", "", f"{hasil['diimpor']} arsip ke bagian {unit.nama}")
-        return render(request, tmpl, {
-            "hasil": hasil, "simpan": simpan, "unit": unit, "cek_awal": bool(hasil["galat"]),
-        })
+        return _import_dari_admin(self, request, "admin/inaktif/_hasil_import.html", proses_import_inaktif,
+                                  ("galat",))
 
     def changelist_view(self, request, extra_context=None):
         extra_context = {

@@ -264,3 +264,60 @@ body.popup #content {
     width: 100%;
     margin-block: auto;
 }
+
+/* Notifikasi (toast) pojok kanan atas */
+.siarsip-toasts {
+  position: fixed;
+  top: calc(1rem + env(safe-area-inset-top, 0px));
+  right: 1rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  width: calc(100% - 2rem);
+  max-width: 24rem;
+  pointer-events: none;
+}
+.siarsip-toast {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  overflow: hidden;
+  padding: .75rem 1rem 1rem;
+  background: #fff;
+  color: #1e293b;
+  border: 1px solid #e2e8f0;
+  border-radius: .5rem;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 0 0 1px rgb(0 0 0 / .05);
+  font-size: .875rem;
+  font-weight: 500;
+  pointer-events: auto;
+}
+.siarsip-toast__ikon { flex: none; width: 1.25rem; height: 1.25rem; margin-top: .125rem; color: #2563eb; }
+.siarsip-toast__teks { flex: 1; margin: 0; }
+.siarsip-toast__tutup {
+  flex: none;
+  margin: 0 -.25rem 0 0;
+  padding: .125rem;
+  color: #94a3b8;
+  background: none;
+  border: 0;
+  border-radius: .25rem;
+  cursor: pointer;
+}
+.siarsip-toast__tutup:hover { color: #334155; }
+.siarsip-toast__tutup svg { display: block; width: 1rem; height: 1rem; }
+.siarsip-toast__garis {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: .25rem;
+  background: #2563eb;
+  animation: siarsip-toast-garis 6s linear forwards;
+}
+.siarsip-toast--galat .siarsip-toast__ikon { color: #dc2626; }
+.siarsip-toast--galat .siarsip-toast__garis { background: #ef4444; animation: none; }
+@keyframes siarsip-toast-garis { from { width: 100%; } to { width: 0; } }
+[x-cloak] { display: none !important; }

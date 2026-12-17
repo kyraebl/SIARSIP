@@ -1,23 +1,28 @@
-﻿from django.http import HttpResponse, FileResponse, Http404
-from accounts.models import UnitKerja
-from django.conf import settings
-from django.utils.formats import date_format
+"""View arsip aktif (Daftar Isi Berkas)."""
 from datetime import date
+
+from django.conf import settings
 from django.contrib import messages
-from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
-from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.formats import date_format
+from django.views.decorators.http import require_POST
 
+from accounts.models import UnitKerja
 from master.models import Kategori, KodeTujuan, Pengesah
+from ..audit import catat
 from ..exports import BULAN, buat_excel, buat_pdf, label_periode
-from ..models import Arsip
 from ..forms import ArsipForm, ImportExcelForm
 from ..importer import FIELD_KOREKSI_AKTIF, ImportGagal, baca_koreksi, proses_import
-from ..audit import catat
-from .umum import URUTAN, _bagian, _bulan_berikut, _filter_periode, _kirim_file, _konteks_halaman, _modal_pilih_unit, _per_halaman, _periode, _unit_tujuan, akses_arsip, bukan_atasan, potong_grup, susun_tabel
+from ..models import Arsip
+from ..waktu import bulan_berikut
+from .umum import (URUTAN, _bagian, _filter_periode, _kirim_file, _konteks_halaman, _modal_pilih_unit,
+                   _per_halaman, _periode, _sajikan_berkas, _unit_tujuan, akses_arsip, bukan_atasan,
+                   potong_grup, susun_tabel)
+
 
 def buat_lembar(data, unit, awal, akhir, mode, awalan=""):
     """Kumpulan tab Excel untuk satu kelompok data. unit=None berarti gabungan semua bagian.
@@ -54,7 +59,7 @@ def buat_lembar(data, unit, awal, akhir, mode, awalan=""):
                 if banyak_tahun:
                     nama += f" {b.year}"
                 hasil.append(tab(nama, b, b, grup))
-            b = _bulan_berikut(b)
+            b = bulan_berikut(b)
     return hasil
 
 
@@ -183,8 +188,9 @@ def arsip_form(request, pk=None):
 @require_POST
 def arsip_hapus(request, pk):
     obj = get_object_or_404(Arsip.objects.untuk(request.user), pk=pk)
+    obj_id, ket = obj.pk, str(obj)
     obj.delete()
-    catat(request, "hapus", "Arsip", obj.pk, str(obj))
+    catat(request, "hapus", "Arsip", obj_id, ket)
     messages.success(request, "Arsip berhasil dihapus.")
     return redirect("arsip_list")
 
@@ -193,30 +199,8 @@ def arsip_hapus(request, pk):
 @akses_arsip
 def arsip_berkas(request, pk):
     a = get_object_or_404(Arsip.objects.untuk(request.user), pk=pk)
-    if not a.berkas:
-        raise Http404("Arsip ini belum punya berkas.")
-
-    if settings.USE_R2:
-        if not a.berkas.storage.exists(a.berkas.name):
-            Arsip.objects.filter(pk=a.pk).update(berkas="")
-            messages.error(request, "Berkas tidak ditemukan di penyimpanan. Silakan unggah ulang.")
-            return redirect("arsip_list")
-        catat(request, "lihat_berkas", "Arsip", a.pk, str(a))
-        return redirect(a.berkas.url)
-
-    if not a.berkas.storage.exists(a.berkas.name):
-        Arsip.objects.filter(pk=a.pk).update(berkas="")
-        messages.error(request, "Berkas tidak ditemukan di penyimpanan. Silakan unggah ulang.")
-        return redirect("arsip_list")
-
-    catat(request, "lihat_berkas", "Arsip", a.pk, str(a))
-    f = a.berkas.open("rb")
-
-    resp = FileResponse(f, content_type="application/pdf")
-    resp["Content-Disposition"] = f'inline; filename="arsip-{a.pk}.pdf"'
-    resp["X-Content-Type-Options"] = "nosniff"
-    resp["Cache-Control"] = "private, no-store"
-    return resp
+    return _sajikan_berkas(request, a, objek="Arsip", nama_file=f"arsip-{a.pk}.pdf",
+                           url_list="arsip_list", label="Arsip")
 
 
 @login_required
@@ -234,7 +218,7 @@ def arsip_import(request):
         return HttpResponse(headers={"HX-Redirect": reverse("dashboard")})
 
     if request.method != "POST":
-        return render(request, "website/aktif/_modal_import.html", {
+        return render(request, "website/shared/_modal_import_arsip.html", {
             "max_mb": settings.MAX_UPLOAD_MB, "unit": unit, "pilih_unit": not user.unit_kerja})
 
     form = ImportExcelForm(request.POST, request.FILES)

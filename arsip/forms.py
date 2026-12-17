@@ -1,6 +1,7 @@
 from django import forms
 from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
+from django.utils import timezone
 from .validators import cek_berkas_r2
 from .models import Arsip, ArsipInaktif, SuratKeluar, SuratMasuk
 
@@ -12,7 +13,49 @@ FILE_INPUT = ("block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg fil
               "file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium "
               "file:text-blue-700 hover:file:bg-blue-100")
 
-class ArsipForm(forms.ModelForm):
+def _beri_gaya(fields, kecuali):
+    for nama, f in fields.items():
+        if nama not in kecuali:
+            extra = f.widget.attrs.get("class", "")
+            f.widget.attrs["class"] = f"{INPUT} {extra}".strip()
+
+
+class BerkasFormMixin:
+    """Validasi field `berkas`, baik upload biasa maupun upload langsung ke R2."""
+
+    folder_r2 = ""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "berkas" in self.fields:
+            self.fields["berkas"].max_length = None
+
+    def clean_berkas(self):
+        f = self.cleaned_data.get("berkas")
+        if isinstance(f, UploadedFile):   
+            if f.size > settings.MAX_UPLOAD_MB * 1024 * 1024:
+                raise forms.ValidationError(f"Ukuran file maksimal {settings.MAX_UPLOAD_MB} MB.")
+            kepala = f.read(5)
+            f.seek(0)
+            if kepala != b"%PDF-":
+                raise forms.ValidationError("File harus berupa PDF yang valid.")
+        return f
+
+    def clean(self):
+        data = super().clean()
+        kunci_r2 = self.data.get("berkas_kunci", "").strip()
+        if kunci_r2:
+            try:
+                cek_berkas_r2(kunci_r2, self.folder_r2)
+                data["berkas"] = kunci_r2
+            except forms.ValidationError as e:
+                self.add_error("berkas", e)
+        return data
+
+
+class ArsipForm(BerkasFormMixin, forms.ModelForm):
+    folder_r2 = "berkas"
+
     class Meta:
         model = Arsip
         fields = ["kode_tujuan", "kategori", "sub_kode", "nomor_surat",
@@ -42,10 +85,7 @@ class ArsipForm(forms.ModelForm):
     def __init__(self, *args, unit=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.bebas = bool(unit and unit.uraian_bebas)
-        for name, f in self.fields.items():
-            if name not in ("keterangan", "berkas"):
-                extra = f.widget.attrs.get("class", "")
-                f.widget.attrs["class"] = f"{INPUT} {extra}".strip()
+        _beri_gaya(self.fields, ("keterangan", "berkas"))
         self.fields["kategori"].empty_label = "Pilih kategori"
         if self.bebas:
             del self.fields["kode_tujuan"]
@@ -57,28 +97,6 @@ class ArsipForm(forms.ModelForm):
             self.fields["kode_tujuan"].required = True
             self.fields["kode_tujuan"].empty_label = "Pilih pejabat penandatanganan"
             self.fields["nomor_surat"].required = False
-
-    def clean_berkas(self):
-        f = self.cleaned_data.get("berkas")
-        if isinstance(f, UploadedFile):   
-            if f.size > settings.MAX_UPLOAD_MB * 1024 * 1024:
-                raise forms.ValidationError(f"Ukuran file maksimal {settings.MAX_UPLOAD_MB} MB.")
-            kepala = f.read(5)
-            f.seek(0)
-            if kepala != b"%PDF-":
-                raise forms.ValidationError("File harus berupa PDF yang valid.")
-        return f
-
-    def clean(self):
-        data = super().clean()
-        kunci_r2 = self.data.get("berkas_kunci", "").strip()
-        if kunci_r2:
-            try:
-                cek_berkas_r2(kunci_r2, "berkas")
-                data["berkas"] = kunci_r2
-            except forms.ValidationError as e:
-                self.add_error("berkas", e)
-        return data
 
     def clean_nomor_surat(self):
         return self.cleaned_data["nomor_surat"].strip().upper()    
@@ -110,15 +128,37 @@ class ArsipInaktifForm(forms.ModelForm):
         return self.cleaned_data["kode"].strip().upper()
     
 
-class SuratKeluarForm(forms.ModelForm):
-    """Form surat keluar Kasekwan. Nomor surat diisi per bagian, bukan satu kolom panjang."""
+class BaseSuratForm(BerkasFormMixin, forms.ModelForm):
+    """Bagian yang sama antara form surat masuk dan keluar."""
 
     FORMAT_TGL = "%Y-%m-%dT%H:%M:%S"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nama in ("tanggal_surat", "tanggal_penerimaan"):
+            self.fields[nama].widget = forms.DateTimeInput(
+                attrs={"type": "datetime-local", "step": 1}, format=self.FORMAT_TGL)
+            self.fields[nama].input_formats = [self.FORMAT_TGL, "%Y-%m-%dT%H:%M"]
+        _beri_gaya(self.fields, ("berkas",))
+        self.fields["kategori"].empty_label = "Pilih kategori"
+        if not self.instance.pk and not self.is_bound:
+            sekarang = timezone.localtime().replace(microsecond=0)
+            self.initial.setdefault("tanggal_surat", sekarang)
+            self.initial.setdefault("tanggal_penerimaan", sekarang)
+
+    def clean_nomor_urut(self):
+        return self.cleaned_data["nomor_urut"].strip()
+
+
+class SuratKeluarForm(BaseSuratForm):
+    """Form surat keluar Kasekwan. Nomor surat diisi per bagian, bukan satu kolom panjang."""
+
+    folder_r2 = "surat_keluar"
 
     class Meta:
         model = SuratKeluar
         fields = ["kategori", "sub_kode", "sifat", "kode_unit", "nomor_urut",
-                  "tanggal_surat", "tanggal_penerimaan", "sifat", "isi_ringkas",
+                  "tanggal_surat", "tanggal_penerimaan", "isi_ringkas",
                   "kepada", "tembusan", "keterangan", "berkas"]
         labels = {
             "kategori": "Kategori Utama",
@@ -145,53 +185,16 @@ class SuratKeluarForm(forms.ModelForm):
             "berkas": forms.FileInput(attrs={"accept": "application/pdf", "class": FILE_INPUT}),
         }
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for nama in ("tanggal_surat", "tanggal_penerimaan"):
-            self.fields[nama].widget = forms.DateTimeInput(
-                attrs={"type": "datetime-local", "step": 1}, format=self.FORMAT_TGL)
-            self.fields[nama].input_formats = [self.FORMAT_TGL, "%Y-%m-%dT%H:%M"]
-        for nama, f in self.fields.items():
-            if nama != "berkas":
-                extra = f.widget.attrs.get("class", "")
-                f.widget.attrs["class"] = f"{INPUT} {extra}".strip()
-        self.fields["kategori"].empty_label = "Pilih kategori"
-        if not self.instance.pk and not self.is_bound:
-            from django.utils import timezone
-            sekarang = timezone.localtime().replace(microsecond=0)
-            self.initial.setdefault("tanggal_surat", sekarang)
-            self.initial.setdefault("tanggal_penerimaan", sekarang)
-
     def clean_kode_unit(self):
         return self.cleaned_data["kode_unit"].strip()
 
     def clean_nomor_urut(self):
-        # 42 -> 042, supaya seragam dengan penulisan di register
-        return self.cleaned_data["nomor_urut"].strip().zfill(3)
-
-    def clean_berkas(self):
-        f = self.cleaned_data.get("berkas")
-        if isinstance(f, UploadedFile):
-            if f.size > settings.MAX_UPLOAD_MB * 1024 * 1024:
-                raise forms.ValidationError(f"Ukuran file maksimal {settings.MAX_UPLOAD_MB} MB.")
-            kepala = f.read(5)
-            f.seek(0)
-            if kepala != b"%PDF-":
-                raise forms.ValidationError("File harus berupa PDF yang valid.")
-        return f
+        return super().clean_nomor_urut().zfill(3)
 
     def clean(self):
         data = super().clean()
-        kunci_r2 = self.data.get("berkas_kunci", "").strip()
-        if kunci_r2:
-            try:
-                cek_berkas_r2(kunci_r2, "surat_keluar")
-                data["berkas"] = kunci_r2
-            except forms.ValidationError as e:
-                self.add_error("berkas", e)
         kunci = ("kategori", "sub_kode", "sifat", "kode_unit", "nomor_urut", "tanggal_surat")
         if all(data.get(k) for k in kunci):
-            from django.utils import timezone
             tahun = timezone.localtime(data["tanggal_surat"]).year
             kembar = SuratKeluar.objects.filter(
                 kategori=data["kategori"], sub_kode=data["sub_kode"], kode_jenis=SuratKeluar.KODE_SIFAT[data["sifat"]],
@@ -202,10 +205,10 @@ class SuratKeluarForm(forms.ModelForm):
         return data
 
 
-class SuratMasukForm(forms.ModelForm):
+class SuratMasukForm(BaseSuratForm):
     """Form surat masuk Kasekwan. Nomor dari pengirim diisi per bagian: kategori+sub-kode, kode asal, nomor urut."""
 
-    FORMAT_TGL = "%Y-%m-%dT%H:%M:%S"
+    folder_r2 = "surat_masuk"
 
     class Meta:
         model = SuratMasuk
@@ -239,50 +242,8 @@ class SuratMasukForm(forms.ModelForm):
             "berkas": forms.FileInput(attrs={"accept": "application/pdf", "class": FILE_INPUT}),
         }
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for nama in ("tanggal_surat", "tanggal_penerimaan"):
-            self.fields[nama].widget = forms.DateTimeInput(
-                attrs={"type": "datetime-local", "step": 1}, format=self.FORMAT_TGL)
-            self.fields[nama].input_formats = [self.FORMAT_TGL, "%Y-%m-%dT%H:%M"]
-        for nama, f in self.fields.items():
-            if nama != "berkas":
-                extra = f.widget.attrs.get("class", "")
-                f.widget.attrs["class"] = f"{INPUT} {extra}".strip()
-        self.fields["kategori"].empty_label = "Pilih kategori"
-        if not self.instance.pk and not self.is_bound:
-            from django.utils import timezone
-            sekarang = timezone.localtime().replace(microsecond=0)
-            self.initial.setdefault("tanggal_surat", sekarang)
-            self.initial.setdefault("tanggal_penerimaan", sekarang)
-
     def clean_kode_asal(self):
         return self.cleaned_data["kode_asal"].strip()
-
-    def clean_nomor_urut(self):
-        return self.cleaned_data["nomor_urut"].strip()
-
-    def clean_berkas(self):
-        f = self.cleaned_data.get("berkas")
-        if isinstance(f, UploadedFile):
-            if f.size > settings.MAX_UPLOAD_MB * 1024 * 1024:
-                raise forms.ValidationError(f"Ukuran file maksimal {settings.MAX_UPLOAD_MB} MB.")
-            kepala = f.read(5)
-            f.seek(0)
-            if kepala != b"%PDF-":
-                raise forms.ValidationError("File harus berupa PDF yang valid.")
-        return f
-
-    def clean(self):
-        data = super().clean()
-        kunci_r2 = self.data.get("berkas_kunci", "").strip()
-        if kunci_r2:
-            try:
-                cek_berkas_r2(kunci_r2, "surat_masuk")
-                data["berkas"] = kunci_r2
-            except forms.ValidationError as e:
-                self.add_error("berkas", e)
-        return data
 
 
 class ImportExcelForm(forms.Form):

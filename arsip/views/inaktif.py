@@ -1,22 +1,22 @@
-from django.http import HttpResponse
-from accounts.models import UnitKerja
+"""View arsip inaktif."""
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from arsip.audit import catat
+from accounts.models import UnitKerja
+from ..audit import catat
 from ..exports import buat_excel_inaktif, buat_pdf_inaktif
-from ..models import ArsipInaktif
 from ..forms import ArsipInaktifForm, ImportExcelForm
 from ..importer import FIELD_KOREKSI, ImportGagal, baca_koreksi, proses_import_inaktif
-from .umum import _bagian, _kirim_file, _modal_pilih_unit, _unit_tujuan, akses_arsip, bukan_atasan
-
-PER_HALAMAN = (10, 25, 50, 100)
+from ..models import ArsipInaktif
+from .umum import (_bagian, _kirim_file, _konteks_halaman, _modal_pilih_unit, _per_halaman, _unit_tujuan,
+                   akses_arsip, bukan_atasan)
 
 
 def _inaktif_saring(request):
@@ -39,14 +39,11 @@ def _inaktif_saring(request):
 def arsip_inaktif_list(request):
     dasar, qs, q, tahun, bagian = _inaktif_saring(request)
     admin = request.user.lihat_semua_bagian
-    per = request.GET.get("per", "")
-    per = int(per) if per.isdigit() and int(per) in PER_HALAMAN else 25
+    per = _per_halaman(request)
     pager = Paginator(qs, per)
     halaman = pager.get_page(request.GET.get("page"))
     ctx = {
-        "daftar": halaman, "halaman": halaman, "jumlah": pager.count, "per": per, "per_opsi": PER_HALAMAN,
-        "rentang": list(pager.get_elided_page_range(halaman.number, on_each_side=1, on_ends=1)),
-        "elipsis": Paginator.ELLIPSIS,
+        "daftar": halaman, **_konteks_halaman(pager, halaman, per),
         "q": q, "tahun": tahun, "bagian": bagian,
         "tahun_list": dasar.order_by("-tahun").values_list("tahun", flat=True).distinct(),
         "tampil_bagian": admin and bagian == "semua",
@@ -114,7 +111,8 @@ def arsip_inaktif_import(request):
         return HttpResponse(headers={"HX-Redirect": reverse("arsip_inaktif_list")})
 
     if request.method != "POST":
-        return render(request, "website/inaktif/_modal_import.html", {
+        return render(request, "website/shared/_modal_import_arsip.html", {
+            "inaktif": True,
             "max_mb": settings.MAX_UPLOAD_MB, "unit": unit, "pilih_unit": not user.unit_kerja})
 
     form = ImportExcelForm(request.POST, request.FILES)

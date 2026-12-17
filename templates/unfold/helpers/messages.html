@@ -1,0 +1,26 @@
+{% if messages %}
+<div class="siarsip-toasts">
+  {% for message in messages %}
+  {% with galat=message.level_tag %}
+  <div class="siarsip-toast {% if galat == 'error' or galat == 'warning' %}siarsip-toast--galat{% endif %}"
+       x-data="{ buka: true }"
+       {% if galat != 'error' and galat != 'warning' %}x-init="setTimeout(() => buka = false, 6050)"{% endif %}
+       x-show="buka" x-cloak x-transition.opacity.duration.200ms
+       role="{% if galat == 'error' %}alert{% else %}status{% endif %}">
+    <svg class="siarsip-toast__ikon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      {% if galat == 'error' or galat == 'warning' %}
+      <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9 6a1 1 0 112 0v4a1 1 0 11-2 0V6zm1 8a1.2 1.2 0 100-2.4A1.2 1.2 0 0010 14z" clip-rule="evenodd"/>
+      {% else %}
+      <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z" clip-rule="evenodd"/>
+      {% endif %}
+    </svg>
+    <p class="siarsip-toast__teks">{{ message }}</p>
+    <button type="button" class="siarsip-toast__tutup" @click="buka = false" aria-label="Tutup notifikasi">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
+    </button>
+    <span class="siarsip-toast__garis"></span>
+  </div>
+  {% endwith %}
+  {% endfor %}
+</div>
+{% endif %}

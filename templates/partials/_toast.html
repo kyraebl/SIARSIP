@@ -1,0 +1,26 @@
+{% if messages %}
+<div class="pointer-events-none fixed right-4 top-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2">
+  {% for m in messages %}
+  <div x-data="{ buka: true, lebar: 100 }"
+       {% if m.tags != 'error' %}x-init="setTimeout(() => { lebar = 0 }, 50); setTimeout(() => buka = false, 6050)"{% endif %}
+       x-show="buka" x-cloak
+       x-transition:enter="transition ease-out duration-200" x-transition:enter-start="translate-x-4 opacity-0"
+       x-transition:leave="transition ease-in duration-150" x-transition:leave-end="translate-x-4 opacity-0"
+       role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}"
+       class="pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-lg border border-slate-200 bg-white px-4 pb-4 pt-3 text-sm shadow-lg ring-1 ring-black/5">
+    {% if m.tags == 'error' %}
+    <svg class="mt-0.5 h-5 w-5 shrink-0 text-red-600" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9 6a1 1 0 112 0v4a1 1 0 11-2 0V6zm1 8a1.2 1.2 0 100-2.4A1.2 1.2 0 0010 14z" clip-rule="evenodd"/></svg>
+    {% else %}
+    <svg class="mt-0.5 h-5 w-5 shrink-0 text-blue-600" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z" clip-rule="evenodd"/></svg>
+    {% endif %}
+    <p class="flex-1 font-medium text-slate-800">{{ m }}</p>
+    <button type="button" @click="buka = false" aria-label="Tutup notifikasi"
+            class="-mr-1 shrink-0 rounded p-0.5 text-slate-400 hover:text-slate-700">
+      <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
+    </button>
+    <div class="absolute inset-x-0 bottom-0 h-1 {% if m.tags == 'error' %}bg-red-500{% else %}bg-blue-600{% endif %}"
+         {% if m.tags != 'error' %}:style="`width:${lebar}%; transition: width 6s linear`"{% endif %}></div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

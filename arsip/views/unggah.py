@@ -12,7 +12,6 @@ from master.models import Kategori
 from ..models import Arsip
 from .umum import _unit_tujuan
 
-# jenis -> folder di R2 (khusus "arsip", path lengkapnya disusun di buat_kunci)
 FOLDER = {"arsip": "berkas", "surat_keluar": "surat_keluar", "surat_masuk": "surat_masuk"}
 
 
@@ -36,10 +35,9 @@ def _unit_arsip(request):
 
 
 def buat_kunci(jenis, nama_asli, unit=None, kategori=None):
-    dasar = _bersih(os.path.splitext(os.path.basename(nama_asli))[0]) or "berkas"
+    dasar = _bersih(os.path.splitext(os.path.basename(nama_asli))[0], 60) or "berkas"
     if jenis == "arsip":
         folder = f"berkas/{_bersih(unit.singkatan).upper() or 'UMUM'}/{_bersih(kategori.kode).upper() or 'LAINNYA'}"
-        # kalau nama sudah dipakai, otomatis diberi akhiran acak (sama seperti perilaku lama)
         return default_storage.get_available_name(f"{folder}/{dasar}.pdf")
     return f"{FOLDER[jenis]}/{uuid.uuid4().hex[:8]}-{dasar[:45]}.pdf"
 

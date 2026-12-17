@@ -1,10 +1,10 @@
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 
-from decouple import config
 import dj_database_url
-from pathlib import Path
+from decouple import config
 from django.templatetags.static import static
 from django.urls import reverse_lazy
 
@@ -12,7 +12,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
-MAX_UPLOAD_MB = 10
+MAX_UPLOAD_MB = 50
 
 SECRET_KEY = config("SECRET_KEY")
 DEBUG = config("DEBUG", default=False, cast=bool)
@@ -28,7 +28,6 @@ DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 DATABASES['default'].setdefault('OPTIONS', {})
 DATABASES['default']['OPTIONS']['connect_timeout'] = 30
 
-import sys
 if 'test' in sys.argv:
     DATABASES['default'] = {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}
     
@@ -40,7 +39,7 @@ CSRF_TRUSTED_ORIGINS = [
     'https://*.vercel.app',
 ]
 
-# App Definistions
+# App definitions
 INSTALLED_APPS = [
     'unfold',
     'django.contrib.admin',

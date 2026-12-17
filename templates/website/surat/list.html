@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Surat Keluar Kasekwan{% endblock %}
-{% block judul %}Surat Keluar Kasekwan{% endblock %}
+{% block title %}Surat {{ jenis|title }} Kasekwan{% endblock %}
+{% block judul %}Surat {{ jenis|title }} Kasekwan{% endblock %}
 {% block content %}
-<h1 class="mb-4 text-2xl font-bold text-slate-900 md:hidden">Surat Keluar Kasekwan</h1>
+{% with url_export="surat_"|add:jenis|add:"_export" url_import="surat_"|add:jenis|add:"_import" url_tambah="surat_"|add:jenis|add:"_tambah" url_list="surat_"|add:jenis|add:"_list" %}
+<h1 class="mb-4 text-2xl font-bold text-slate-900 md:hidden">Surat {{ jenis|title }} Kasekwan</h1>
 
 <div class="rounded-xl border border-slate-200 bg-white p-5 lg:p-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <p class="text-lg font-semibold text-slate-900">Register Surat Keluar Kasekwan</p>
+    <p class="text-lg font-semibold text-slate-900">Register Surat {{ jenis|title }} Kasekwan</p>
     <div class="flex flex-wrap gap-3">
       <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
         <button type="button" class="btn btn-outline" @click="open = !open" :aria-expanded="open">
@@ -14,7 +15,7 @@
           <svg class="h-4 w-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
         </button>
         <div x-show="open" x-cloak class="absolute right-0 z-30 mt-2 w-96 max-w-[90vw] rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
-          <form method="get" action="{% url 'surat_keluar_export' %}" class="space-y-3">
+          <form method="get" action="{% url url_export %}" class="space-y-3">
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label for="x-dari" class="lbl">Dari bulan</label>
@@ -44,22 +45,24 @@
           </form>
         </div>
       </div>
-      <button type="button" hx-get="{% url 'surat_keluar_import' %}" hx-target="#modal-root" class="btn btn-outline">
+      <button type="button" hx-get="{% url url_import %}" hx-target="#modal-root" class="btn btn-outline">
         Import Excel
       </button>
-      <button type="button" hx-get="{% url 'surat_keluar_tambah' %}" hx-target="#modal-root" class="btn btn-primary">
-        <svg class="h-4 w-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-        Tambah Surat Keluar
+      <button type="button" hx-get="{% url url_tambah %}" hx-target="#modal-root" class="btn btn-primary">
+        <svg class="h-4 w-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+        </svg>
+        Tambah Surat {{ jenis|title }}
       </button>
     </div>
   </div>
 
-  <form id="filter-surat-keluar" role="search" aria-label="Filter surat keluar" class="mt-5 flex flex-wrap items-end gap-3"
-        hx-get="{% url 'surat_keluar_list' %}" hx-target="#tabel" hx-indicator="#tabel" hx-sync="this:replace"
+  <form id="filter-surat-{{ jenis }}" role="search" aria-label="Filter surat {{ jenis }}" class="mt-5 flex flex-wrap items-end gap-3"
+        hx-get="{% url url_list %}" hx-target="#tabel" hx-indicator="#tabel" hx-sync="this:replace"
         hx-trigger="input delay:300ms, change, submit">
     <div class="min-w-[14rem] grow basis-56">
       <label for="f-q" class="lbl">Cari</label>
-      <input id="f-q" type="search" name="q" value="{{ q }}" placeholder="Nomor, isi ringkas, kepada, atau tembusan" class="field !h-10">
+      <input id="f-q" type="search" name="q" value="{{ q }}" placeholder="Nomor, isi ringkas, {% if jenis == 'masuk' %}dari, {% endif %}kepada, atau tembusan" class="field !h-10">
     </div>
     <div>
       <label for="f-bulan" class="lbl">Bulan surat</label>
@@ -93,5 +96,6 @@
   </form>
 </div>
 
-<div id="tabel" class="mt-6">{% include "website/surat_keluar/_tabel.html" %}</div>
+<div id="tabel" class="mt-6">{% include "website/surat/_tabel.html" %}</div>
+{% endwith %}
 {% endblock %}
